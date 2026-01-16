@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prototipo CookIn (Versión Final)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script> 
+
+    <style>
+        body {
+            font-family: Noto Sans, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        :root {
+            --primary-green: #009b62;
+            --secondary-dark: #0d0d0d; /* reemplazado de #1E293B a negro */
+            --accent-yellow: #FFC72C;
+        }
+        .bg-primary { background-color: var(--primary-green); }
+        .text-primary { color: var(--primary-green); }
+        .bg-secondary { background-color: var(--secondary-dark); }
+        .text-secondary { color: var(--secondary-dark); }
+        .bg-accent { background-color: var(--accent-yellow); }
+        .text-accent { color: var(--accent-yellow); }
+        
+        .text-wrap {
+            white-space: normal;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+            overflow: visible;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            height: auto;
+        }
+
+        .animate-fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-out { animation: fadeOutUp 0.4s ease-in-out forwards; }
+        @keyframes fadeOutUp {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-20px); }
+        }
+        .modal-overlay, .modal-drawer { transition: all 0.3s ease-in-out; }
+        #scan-reader { width: 100%; height: 100%; overflow: hidden; position: relative; }
+        #scan-reader video { width: 100%; height: 100%; object-fit: cover; }
+        #reader__dashboard_section_csr, #reader__dashboard_section_fsr { display: none !important; }
+        .scanner-line { animation: scan-animation 2.5s ease-in-out infinite; }
+        @keyframes scan-animation {
+            0% { top: 0; }
+            100% { top: calc(100% - 4px); }
+        }
+        .horizontal-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        .horizontal-scroll::-webkit-scrollbar { display: none; }
+        .chart-bar { transition: height 0.3s ease-in-out; }
+        #map-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+        #map-canvas:active { cursor: grabbing; }
+    .location-label { background-color: rgba(0, 0, 0, 0.8); color: white; padding: 4px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; pointer-events: none; transform: translate(-50%, -150%); }
+    .location-label::after { content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); border-width: 8px 8px 0 8px; border-style: solid; border-color: rgba(0, 0, 0, 0.8) transparent transparent transparent; }
+        .special-label { padding: 6px 10px; font-size: 14px; border-radius: 20px; }
+        .special-label.entry { background-color: rgba(0, 135, 90, 0.9); }
+    .special-label.exit { background-color: rgba(255, 199, 44, 0.9); color: #000000; }
+        .special-label::after { border-top-color: inherit; }
+    .chatbot-message { background-color: rgba(0, 0, 0, 0.9); color: white; padding: 12px 16px; border-radius: 12px; max-width: 90%; margin: 0 auto; box-shadow: 0 4px 10px rgba(0,0,0,0.2); pointer-events: auto; }
+        
+        .credit-card {
+            transform-style: preserve-3d;
+            transition: transform 0.4s ease, box-shadow 0.4s ease;
+        }
+        .credit-card:hover {
+            transform: perspective(1000px) rotateY(5deg) translateY(-5px);
+            box-shadow: 0 10px 30px -5px rgba(0,0,0,0.3);
+        }
+        .card-chip {
+            background: linear-gradient(135deg, #FDEEAD, #DDAA33);
+        }
+        .card-number {
+            text-shadow: 0 1px 1px rgba(0,0,0,0.2);
+            letter-spacing: 0.15em;
+        }
+        .progress-circle {
+            transform: rotate(-90deg);
+        }
+        .progress-circle-bar {
+            stroke-dasharray: 283; /* 2 * PI * 45 */
+            transition: stroke-dashoffset 0.8s ease-in-out;
+        }
+
+        /* --- ESTILOS MEJORADOS PARA EL TICKET --- */
+        .receipt-font {
+            font-family: 'Roboto Mono', monospace;
+        }
+        .receipt-container {
+            background-color: #f9fafb; /* Color papel */
+            filter: drop-shadow(0 10px 8px rgb(0 0 0 / 0.04)) drop-shadow(0 4px 3px rgb(0 0 0 / 0.1));
+            padding: 20px 0;
+            margin: 0 auto;
+            position: relative;
+        }
+        .receipt-container::before, .receipt-container::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 10px;
+            background-size: 20px 10px;
+        }
+        .receipt-container::before {
+            top: 0;
+            background-image: linear-gradient(135deg, #f9fafb 50%, transparent 50%), linear-gradient(225deg, #f9fafb 50%, transparent 50%);
+            background-position: 0 0, 10px 0;
+        }
+        .receipt-container::after {
+            bottom: 0;
+            background-image: linear-gradient(45deg, #f9fafb 50%, transparent 50%), linear-gradient(-45deg, #f9fafb 50%, transparent 50%);
+            background-position: 0 0, 10px 0;
+        }
+        .receipt-content {
+            padding: 0 24px;
+        }
+
+        /* ESTILOS ESPECÍFICOS PARA EL CAJÓN DE BIENVENIDA */
+        #welcome-drawer-overlay { transition: all 0.5s ease-in-out; }
+        #welcome-drawer { transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        /* Badge de notificación con animación pulso */
+        .notif-pulse { animation: notifPulse 1.6s ease-in-out infinite; }
+        @keyframes notifPulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.9); }
+            70% { transform: scale(1.25); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+    </style>
+</head>
+<body class="bg-white">
+
+    <div class="w-full h-screen bg-white flex flex-col">
+        <main id="main-content" class="flex-grow overflow-y-auto relative">
+            <div id="screen-home" class="flex flex-col bg-primary">
+                <header class="p-4 bg-primary text-white flex-shrink-0 space-y-2 pt-safe">
+                    <div class="flex justify-between items-center">
+                        <p class="text-xs text-white/90">Tu visita a la tienda empieza aquí</p>
+                        <button id="home-profile-button" onclick="handleHomeProfileClick()" class="w-8 h-8 flex items-center justify-center overflow-hidden relative">
+                            <img id="home-profile-img" src="" class="hidden w-full h-full object-cover">
+                            <i id="home-profile-icon" data-lucide="bell" class="w-5 h-5 text-white"></i>
+                        </button>
+                    </div>
+                    <div>
+                        <button id="store-selector-button" onclick="toggleStoreSelector(true)" class="flex items-center">
+                            <h1 id="current-store-name" class="text-2xl font-bold">Supermercado Ilunión</h1>
+                            <i data-lucide="chevron-down" class="ml-1"></i>
+                        </button>
+                        <div id="current-store-status" class="flex items-center text-xs text-white/90">
+                            <span class="w-2 h-2 bg-green-400 rounded-full mr-2 ring-1 ring-white"></span>
+                            <span class="text-sm text-white/90">Un poco concurrida • Cierre: 22:00</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-around items-center text-center pt-2">
+                        <button onclick="changeScreen('screen-scan')" class="flex flex-col items-center space-y-1 w-1/4">
+                            <span class="w-12 h-12 bg-secondary text-white rounded-full flex items-center justify-center"><i data-lucide="scan-barcode" class="w-6 h-6"></i></span>
+                            <span class="text-xs text-white/90">Escanear</span>
+                        </button>
+                        <button onclick="togglePeakHours(true)" class="flex flex-col items-center space-y-1 w-1/4">
+                            <span class="w-12 h-12 bg-white text-secondary rounded-full flex items-center justify-center"><i data-lucide="hourglass" class="w-6 h-6"></i></span>
+                            <span class="text-xs text-white/90">Mejor hora</span>
+                        </button>
+                        <button onclick="toggleOffers(true)" class="flex flex-col items-center space-y-1 w-1/4">
+                            <span class="w-12 h-12 bg-white text-secondary rounded-full flex items-center justify-center"><i data-lucide="tag" class="w-6 h-6"></i></span>
+                            <span class="text-xs text-white/90">Ofertas</span>
+                        </button>
+                        <button onclick="changeScreen('screen-map')" class="flex flex-col items-center space-y-1 w-1/4">
+                            <span class="w-12 h-12 bg-white text-secondary rounded-full flex items-center justify-center"><i data-lucide="map" class="w-6 h-6"></i></span>
+                            <span class="text-xs text-white/90">Mapa</span>
+                        </button>
+                    </div>
+                </header>
+                <div class="bg-white rounded-t-2xl flex flex-col p-4 space-y-8 pb-[100px]">
+                    <div>
+                        <div class="flex justify-between items-center flex-shrink-0">
+                            <h2 class="text-xl font-bold text-secondary">Recetas Populares</h2>
+                            <button onclick="changeScreen('screen-all-recipes')" class="text-black"><i data-lucide="arrow-right"></i></button>
+                        </div>
+                        <div id="home-recipe-feed" class="flex gap-4 overflow-x-auto pb-2 horizontal-scroll mt-4"></div>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-secondary mb-4">Ofertas para ti</h3>
+                        <div id="home-offers-container" class="grid grid-cols-2 gap-4"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="screen-scan" class="hidden flex-col h-full bg-gray-100 relative">
+                <header class="bg-white p-4 flex justify-between items-center shadow-md sticky top-0 z-10 flex-shrink-0 pt-safe">
+                    <button onclick="changeScreen('screen-home')" class="text-secondary"><i data-lucide="arrow-left"></i></button>
+                    <h2 class="text-xl font-bold text-secondary">Escanear y Pagar</h2>
+                    <button onclick="toggleCart(true)" class="relative">
+                        <i data-lucide="shopping-cart" class="text-3xl text-gray-700"></i>
+                        <span id="scan-cart-badge" class="absolute -top-1 -right-2 bg-primary text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">0</span>
+                    </button>
+                </header>
+                <div id="scan-reader-container" class="relative bg-secondary h-64 flex items-center justify-center overflow-hidden flex-shrink-0 rounded-xl m-4">
+                    <div id="scan-reader"></div>
+                    <div id="scan-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-secondary">
+                        <i data-lucide="camera" class="text-4xl text-gray-400"></i>
+                        <p class="text-gray-300 z-10 mt-2">Iniciando cámara...</p>
+                    </div>
+                    <div id="scan-line" class="scanner-line absolute left-0 w-full h-1 bg-accent shadow-[0_0_10px_var(--accent-yellow)] hidden z-10"></div>
+                </div>
+                <div id="scan-product-list" class="flex-grow px-4 pb-4 overflow-y-auto space-y-3">
+                     <div id="scan-empty-cart" class="text-center text-gray-400 opacity-75 mt-8 flex flex-col items-center">
+                         <i data-lucide="shopping-cart" class="w-24 h-24"></i>
+                         <p class="mt-4 text-lg font-semibold text-secondary">Carrito vacío</p>
+                         <p class="text-sm">Escanea los artículos a medida que compras.</p>
+                     </div>
+                </div>
+                <footer class="p-4 bg-white border-t border-gray-200 flex-shrink-0 flex items-center gap-4 pb-safe">
+                    <button onclick="toggleCart(true)" class="flex-grow bg-primary hover:opacity-90 text-white font-bold py-4 rounded-xl transition">Ver Carrito y Pagar</button>
+                    <button onclick="manualScanTrigger()" class="w-16 h-16 bg-secondary text-white rounded-full flex items-center justify-center shadow-lg"><i data-lucide="barcode" class="w-8 h-8"></i></button>
+                </footer>
+                <div id="scan-cart-overlay" class="modal-overlay fixed inset-0 bg-black bg-opacity-25 hidden z-40 opacity-0" onclick="toggleCart(false)"></div>
+                <div id="scan-cart-drawer" class="modal-drawer fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl h-3/4 transform translate-y-full flex flex-col z-50 hidden">
+                    <div class="p-4 border-b border-gray-200 flex justify-between items-center flex-shrink-0 pt-safe">
+                        <h3 class="text-xl font-bold text-secondary">Tu Carrito</h3>
+                        <button onclick="toggleCart(false)" class="text-gray-500"><i data-lucide="x" class="text-2xl"></i></button>
+                    </div>
+                    <div id="scan-cart-items" class="flex-grow p-4 overflow-y-auto"></div>
+                    <div class="p-4 border-t border-gray-200 flex-shrink-0 pb-safe">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-gray-600 font-semibold">Total:</span>
+                            <span id="scan-cart-total-price" class="text-2xl font-bold text-secondary">0,00 €</span>
+                        </div>
+                            <button onclick="finishShopping()" class="w-full bg-primary hover:opacity-90 text-white font-bold py-4 rounded-xl transition">Finalizar y Pagar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="screen-payment" class="hidden flex-col h-full bg-white">
+                 <header class="bg-white p-4 flex justify-center items-center shadow-md relative pt-safe"><h2 class="text-xl font-bold text-secondary">Pagar en Caja Rápida</h2></header>
+                 <div class="flex-grow flex flex-col items-center justify-center p-8 text-center">
+                      <p class="text-gray-600 mb-6">Escanea este código en el lector de la zona de Pago Rápido para completar tu compra.</p>
+                      <div class="bg-white p-4 rounded-2xl shadow-2xl border"><img src="https://placehold.co/300x300/ffffff/000000?text=QR" alt="Código QR de pago" class="rounded-xl"></div>
+                      <p class="text-2xl font-bold mt-6 text-secondary">Total: <span id="final-total">0,00 €</span></p>
+                      <button onclick="showRecipes()" class="mt-8 bg-primary hover:opacity-90 text-white font-bold py-3 px-8 rounded-full transition-transform transform hover:scale-105 flex items-center justify-center mx-auto">Finalizar <i data-lucide="check" class="ml-2"></i></button>
+                 </div>
+            </div>
+
+            <div id="screen-recipes" class="hidden flex-col h-full bg-gray-100">
+                 <header class="bg-white p-4 flex flex-col items-center justify-center shadow-md text-center pt-safe">
+                      <i data-lucide="party-popper" class="text-4xl text-accent"></i>
+                      <h2 class="text-2xl font-bold mt-2 text-secondary">¡Compra finalizada!</h2>
+                      <p class="text-gray-500">Hemos preparado algunas ideas para ti.</p>
+                 </header>
+                 <div id="recipe-list" class="flex-grow p-4 overflow-y-auto space-y-4"></div>
+                 <footer class="p-4 bg-white border-t pb-safe"><button onclick="changeScreen('screen-home')" class="w-full bg-secondary hover:opacity-90 text-white font-bold py-4 rounded-xl transition">Volver al Inicio</button></footer>
+            </div>
+
+            <div id="screen-recipe-detail" class="hidden flex-col h-full bg-gray-100">
+                <header class="bg-white p-4 flex items-center shadow-md sticky top-0 z-10 flex-shrink-0 pt-safe">
+                    <button id="recipe-detail-back-button" class="text-secondary"><i data-lucide="arrow-left" class="w-6 h-6"></i></button>
+                    <h2 id="recipe-detail-header-title" class="text-xl font-bold text-secondary text-center flex-grow text-wrap px-4"></h2>
+                    <div class="w-6"></div>
+                </header>
+                <div id="recipe-detail-content" class="flex-grow overflow-y-auto"></div>
+            </div>
+
+            <div id="screen-all-recipes" class="hidden flex-col h-full bg-gray-100">
+                <header class="bg-white p-4 flex items-center shadow-md sticky top-0 z-10 flex-shrink-0 pt-safe">
+                    <h2 class="text-xl font-bold text-secondary text-center flex-grow">Recetas Populares</h2>
+                    <div class="w-6"></div>
+                </header>
+                <div class="p-4 flex-shrink-0">
+                    <div class="relative">
+                        <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        <input type="search" id="recipe-search-input" placeholder="Busca una receta..." class="w-full bg-white border border-gray-300 rounded-lg py-2 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                </div>
+                <main id="all-recipes-grid" class="flex-grow grid grid-cols-2 gap-4 p-4 pb-[100px] overflow-y-auto"></main>
+            </div>
+
+            <div id="screen-saved-recipes" class="hidden flex-col h-full bg-gray-100">
+                <header class="bg-white p-4 flex items-center shadow-md sticky top-0 z-10 flex-shrink-0 pt-safe">
+                    <h2 class="text-xl font-bold text-secondary text-center flex-grow">Mis Recetas</h2>
+                    <div class="w-6"></div>
+                </header>
+                <main id="saved-recipes-list" class="flex-grow p-4 pb-[100px] overflow-y-auto space-y-4"></main>
+            </div>
+
+            <div id="screen-map" class="hidden flex-col h-full bg-gray-200">
+                <header class="bg-white p-4 flex items-center shadow-md sticky top-0 z-20 flex-shrink-0 pt-safe">
+                    <button onclick="changeScreen('screen-home')" class="text-secondary"><i data-lucide="arrow-left"></i></button>
+                    <div class="relative flex-grow mx-4">
+                        <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5"></i>
+                        <input type="search" id="map-search-input" placeholder="Busca un producto..." class="w-full bg-gray-100 border border-gray-300 rounded-lg py-2 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                </header>
+                <div id="map-container" class="flex-grow relative">
+                    <div id="map-canvas"></div>
+                    <div id="map-chatbot-container" class="absolute bottom-20 left-4 right-4 z-20 pointer-events-none"></div>
+                    <div class="absolute bottom-4 right-4 flex flex-col space-y-2 z-10">
+                        <div class="bg-white rounded-full shadow-lg flex flex-col">
+                            <button id="floor-1-btn" class="w-12 h-12 flex items-center justify-center font-bold text-lg text-secondary">1</button>
+                            <button id="floor-0-btn" class="w-12 h-12 flex items-center justify-center font-bold text-lg bg-blue-500 text-white rounded-full">0</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="screen-user" class="hidden flex-col h-full bg-gray-100 p-8 text-center items-center justify-center">
+                <div class="w-full max-w-xs">
+                    <i data-lucide="user-circle-2" class="w-24 h-24 text-primary mx-auto"></i>
+                    <h2 class="text-2xl font-bold text-secondary mt-4">Tu cuenta</h2>
+                    <p class="text-gray-600 mt-2 mb-8">Inicia sesión o crea una cuenta para guardar tus recetas y agilizar tus pagos.</p>
+                    <div class="space-y-4">
+                        <button onclick="toggleLogin(true)" class="w-full bg-secondary text-white font-bold py-3 rounded-xl shadow-lg hover:opacity-90 transition">Iniciar Sesión</button>
+                        <button onclick="toggleRegister(true)" class="w-full bg-white text-secondary font-bold py-3 rounded-xl shadow-lg hover:opacity-90 transition border border-secondary">Registrarse</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="screen-profile" class="hidden flex-col h-full bg-gray-100">
+                <header class="bg-white p-4 flex items-center shadow-md sticky top-0 z-10 flex-shrink-0 pt-safe">
+                    <h2 class="text-xl font-bold text-secondary text-center flex-grow">Mi Perfil</h2>
+                    <button onclick="handleLogout()" class="text-red-500 font-semibold">Salir</button>
+                </header>
+                <main class="flex-grow p-4 space-y-6 overflow-y-auto">
+                    <div class="space-y-4">
+                        <div class="flex items-center space-x-4">
+                            <label for="profile-picture-input" class="cursor-pointer">
+                                <div class="w-16 h-16 rounded-full bg-primary flex items-center justify-center relative overflow-hidden group shadow-md">
+                                    <img id="profile-img" src="" class="hidden w-full h-full object-cover">
+                                    <i id="profile-icon" data-lucide="user" class="w-8 h-8 text-white"></i>
+                                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition flex items-center justify-center">
+                                        <i data-lucide="camera" class="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                                    </div>
+                                </div>
+                            </label>
+                            <input type="file" id="profile-picture-input" accept="image/*" class="hidden">
+                            <div>
+                                <h3 id="profile-name" class="text-xl font-bold text-secondary"></h3>
+                                <p id="profile-email" class="text-gray-500"></p>
+                            </div>
+                        </div>
+                        
+                        <div class="credit-card bg-gradient-to-br from-gray-800 to-secondary p-5 rounded-xl text-white shadow-lg relative h-48 flex flex-col justify-between">
+                            <div class="flex justify-between items-start">
+                                <div class="card-chip w-12 h-8 bg-yellow-400 rounded-md"></div>
+                                <p class="font-bold text-xl">VISA</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="card-number text-2xl font-mono" id="profile-card-number"></p>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <p id="profile-card-holder"></p>
+                                <p id="profile-card-expiry"></p>
+                            </div>
+                        </div>
+                        <button class="w-full text-center text-sm text-primary font-semibold py-2">Gestionar método de pago</button>
+                    </div>
+
+                    <div class="bg-white shadow-md rounded-lg p-4">
+                        <h3 id="monthly-spend-title" class="font-bold text-secondary mb-4"></h3>
+                        <div class="flex items-center justify-center space-x-6">
+                            <div class="relative w-32 h-32">
+                                <svg class="w-full h-full progress-circle" viewBox="0 0 100 100">
+                                    <circle class="text-gray-200" stroke-width="10" stroke="currentColor" fill="transparent" r="45" cx="50" cy="50" />
+                                    <circle id="progress-bar" class="text-primary progress-circle-bar" stroke-width="10" stroke-linecap="round" stroke="currentColor" fill="transparent" r="45" cx="50" cy="50" />
+                                </svg>
+                                <div id="monthly-spend-amount" class="absolute inset-0 flex flex-col items-center justify-center"></div>
+                            </div>
+                            <p id="monthly-spend-context" class="text-sm text-gray-500 max-w-[120px]"></p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="font-bold text-secondary mb-2">Actividad Reciente</h3>
+                        <div id="ticket-history" class="space-y-2"></div>
+                        <button class="w-full text-center text-primary font-semibold py-3 mt-2">Ver todo el historial</button>
+                    </div>
+                </main>
+            </div>
+
+        </main>
+        
+        <div id="home-fab-container" class="fixed bottom-20 left-1/2 -translate-x-1/2 w-11/12 z-[100] pb-safe hidden">
+         <button onclick="changeScreen('screen-scan')" class="w-full bg-secondary text-white font-medium py-3 px-4 rounded-full shadow-lg flex items-center justify-center">
+             <i data-lucide="scan-barcode" class="w-6 h-6 mr-2"></i>
+             <span>Escanear tu compra</span>
+         </button>
+        </div>
+
+        <nav id="main-nav" class="fixed bottom-0 left-0 right-0 bg-white shadow-t-lg flex justify-around items-center px-2 py-2 pb-4 border-t border-gray-200 flex-shrink-0 pb-safe z-[100]">
+            <button data-screen="screen-home" onclick="changeScreen('screen-home')" class="flex flex-col items-center text-secondary w-1/5 text-xs">
+                <i data-lucide="store" class="w-6 h-6 mb-1"></i>
+                <span class="mt-0">Inicio</span>
+            </button>
+            <button data-screen="screen-all-recipes" onclick="changeScreen('screen-all-recipes')" class="flex flex-col items-center text-gray-400 w-1/5 text-xs">
+                <i data-lucide="search" class="w-6 h-6 mb-1"></i>
+                <span class="mt-0">Buscar</span>
+            </button>
+            <button data-screen="screen-user" onclick="handleUserNavClick()" class="flex flex-col items-center text-gray-400 w-1/5 text-xs">
+                <i data-lucide="user" class="w-6 h-6 mb-1"></i>
+                <span class="mt-0">Perfil</span>
+            </button>
+            <button data-screen="screen-saved-recipes" onclick="changeScreen('screen-saved-recipes')" class="flex flex-col items-center text-gray-400 w-1/5 relative text-xs">
+                <i data-lucide="book-open" class="w-6 h-6 mb-1"></i>
+                <span id="saved-recipes-badge" class="hidden absolute top-0 right-1 bg-red-500 text-white text-xs font-bold rounded-full h-4 w-4 flex items-center justify-center">0</span>
+                <span class="mt-0">Recetas</span>
+            </button>
+            <button data-screen="screen-cart" class="flex flex-col items-center text-gray-400 w-1/5 text-xs">
+                <i data-lucide="shopping-cart" class="w-6 h-6 mb-1"></i>
+                <span class="mt-0">Carrito</span>
+            </button>
+        </nav>
+    </div>
+
+    <div id="modal-container">
+        <div id="welcome-drawer-overlay" class="modal-overlay fixed inset-0 bg-black bg-opacity-25 hidden z-[90] opacity-0" onclick="hideWelcomeDrawer()"></div>
+        <div id="welcome-drawer" class="modal-drawer fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl h-[45%] transform translate-y-full flex flex-col z-[100] p-6 space-y-4 pb-safe">
+            <div class="flex justify-between items-center pt-safe">
+                <h2 class="text-2xl font-bold text-secondary">Bienvenido a CookIn</h2>
+                <button onclick="hideWelcomeDrawer()" class="text-gray-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            <p class="text-gray-600">Empieza tu experiencia de compra más inteligente. Inicia sesión para guardar tus recetas y agilizar tus pagos.</p>
+            <div class="space-y-4 w-full">
+                <button onclick="showLoginFromWelcome()" class="w-full bg-primary text-white font-bold py-4 rounded-xl shadow-lg hover:opacity-90 transition">Iniciar Sesión</button>
+                <button onclick="showRegisterFromWelcome()" class="w-full bg-white text-secondary font-bold py-4 rounded-xl shadow-lg hover:opacity-90 transition border border-gray-300">Crear Cuenta</button>
+            </div>
+        </div>
+
+        <div id="store-selector-overlay" class="modal-overlay fixed inset-0 bg-black bg-opacity-25 hidden z-[90] opacity-0" onclick="toggleStoreSelector(false)"></div>
+        <div id="store-selector-drawer" class="modal-drawer fixed bottom-0 left-0 right-0 bg-gray-100 rounded-t-2xl shadow-2xl h-[90%] transform translate-y-full flex flex-col z-[100]">
+            <header class="p-4 flex justify-between items-center bg-white rounded-t-2xl flex-shrink-0 pt-safe">
+                <h2 class="text-xl font-bold text-secondary text-center flex-grow">Supermercados cercanos</h2>
+                <button onclick="toggleStoreSelector(false)" class="text-gray-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </header>
+            <div class="p-4 flex-shrink-0">
+                <div class="relative">
+                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    <input type="text" placeholder="Encuentra un supermercado" class="w-full bg-white border border-gray-300 rounded-lg py-2 pl-10 pr-4">
+                </div>
+            </div>
+            <div id="store-list" class="flex-grow p-4 overflow-y-auto space-y-4"></div>
+        </div>
+        
+        <div id="peak-hours-overlay" class="modal-overlay fixed inset-0 bg-black bg-opacity-25 hidden z-[90] opacity-0" onclick="togglePeakHours(false)"></div>
+        <div id="peak-hours-drawer" class="modal-drawer fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl transform translate-y-full flex flex-col z-[100] p-6 space-y-4 pb-safe">
+            <div class="flex justify-between items-center pt-safe">
+                <h2 class="text-2xl font-bold text-secondary">Encuentra el mejor momento</h2>
+                <button onclick="togglePeakHours(false)" class="text-gray-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            <p class="text-gray-600">Planifica tu visita con nuestra predicción de momentos concurridos.</p>
+            <div class="flex justify-between items-center">
+                <button id="prev-day-btn" class="p-2 rounded-full hover:bg-gray-100"><i data-lucide="chevron-left"></i></button>
+                <p id="day-display" class="font-bold text-secondary">Hoy: Sábado</p>
+                <button id="next-day-btn" class="p-2 rounded-full hover:bg-gray-100"><i data-lucide="chevron-right"></i></button>
+            </div>
+            <div class="flex justify-center">
+                <div id="current-crowd-status-container" class="inline-flex items-center bg-gray-100 text-secondary px-3 py-1 rounded-full"></div>
+            </div>
+            <div id="peak-hours-chart" class="w-full h-48 flex items-end justify-between border-b border-gray-200 pb-2"></div>
+            <div class="flex items-start text-gray-500 text-sm">
+                <i data-lucide="info" class="w-4 h-4 mr-2 mt-1 flex-shrink-0"></i>
+                <p>Predicciones basadas en visitas anteriores. No se aplican a días festivos.</p>
+            </div>
+        </div>
+
+        <div id="offers-overlay" class="modal-overlay fixed inset-0 bg-black bg-opacity-25 hidden z-[90] opacity-0" onclick="toggleOffers(false)"></div>
+        <div id="offers-drawer" class="modal-drawer fixed bottom-0 left-0 right-0 bg-gray-100 rounded-t-2xl shadow-2xl h-[90%] transform translate-y-full flex flex-col z-[100]">
+            <header class="p-4 flex justify-between items-center bg-white rounded-t-2xl flex-shrink-0 pt-safe">
+                <h2 class="text-xl font-bold text-secondary text-center flex-grow">Nuestras Mejores Ofertas</h2>
+                <button onclick="toggleOffers(false)" class="text-gray-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </header>
+            <div id="offers-list" class="flex-grow p-4 overflow-y-auto space-y-4"></div>
+        </div>
+
+        <div id="login-overlay" class="modal-overlay fixed inset-0 bg-black bg-opacity-25 hidden z-[90] opacity-0" onclick="toggleLogin(false)"></div>
+        <div id="login-drawer" class="modal-drawer fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl transform translate-y-full flex flex-col z-[100] p-6 space-y-4 pb-safe">
+            <div class="flex justify-between items-center pt-safe">
+                <h2 class="text-2xl font-bold text-secondary">Iniciar Sesión</h2>
+                <button onclick="toggleLogin(false)" class="text-gray-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="font-semibold text-gray-600">Correo electrónico</label>
+                    <input type="email" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary" placeholder="tu@email.com">
+                </div>
+                <div>
+                    <label class="font-semibold text-gray-600">Contraseña</label>
+                    <input type="password" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary" placeholder="••••••••">
+                </div>
+                
+                <button type="button" onclick="handleGoogleLogin()" class="w-full bg-white text-gray-700 font-bold py-3 rounded-xl shadow-md hover:bg-gray-50 transition border border-gray-300 flex items-center justify-center gap-2 mb-3">
+                    <img src="https://www.svgrepo.com/show/475656/google-color.svg" class="w-5 h-5" alt="Google">
+                    Continuar con Google
+                </button>
+
+                <button type="submit" class="w-full bg-primary text-white font-bold py-3 rounded-xl shadow-lg hover:opacity-90 transition">Entrar</button>
+            </form>
+            <p class="text-center text-sm text-gray-500">¿No tienes cuenta? <button onclick="toggleLogin(false); toggleRegister(true);" class="font-bold text-primary">Regístrate</button></p>
+        </div>
+
+        <div id="register-overlay" class="modal-overlay fixed inset-0 bg-black bg-opacity-25 hidden z-[90] opacity-0" onclick="toggleRegister(false)"></div>
+        <div id="register-drawer" class="modal-drawer fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl transform translate-y-full flex flex-col z-[100] h-[95%]">
+              <header class="p-4 flex justify-between items-center flex-shrink-0 pt-safe">
+                <h2 class="text-2xl font-bold text-secondary">Crear Cuenta</h2>
+                <button onclick="toggleRegister(false)" class="text-gray-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+              </header>
+              <form id="register-form" class="p-6 space-y-4 overflow-y-auto">
+                <h3 class="font-bold text-secondary">Datos personales</h3>
+                <div>
+                    <label class="font-semibold text-gray-600">Nombre completo</label>
+                    <input type="text" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg" placeholder="Ej: Ana García">
+                </div>
+                <div>
+                    <label class="font-semibold text-gray-600">Correo electrónico</label>
+                    <input type="email" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg" placeholder="tu@email.com">
+                </div>
+                <div>
+                    <label class="font-semibold text-gray-600">Contraseña</label>
+                    <input type="password" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg" placeholder="Mínimo 8 caracteres">
+                </div>
+                <div class="relative flex py-2 items-center">
+    <div class="flex-grow border-t border-gray-300"></div>
+    <span class="flex-shrink-0 mx-4 text-gray-400 text-sm">O regístrate con</span>
+    <div class="flex-grow border-t border-gray-300"></div>
+</div>
+
+<button type="button" onclick="handleGoogleLogin()" class="w-full bg-white text-gray-700 font-bold py-3 rounded-xl shadow-md hover:bg-gray-50 transition border border-gray-300 flex items-center justify-center gap-2 mb-3">
+    <img src="https://www.svgrepo.com/show/475656/google-color.svg" class="w-5 h-5" alt="Google">
+    Google
+</button>
+                <button type="submit" class="w-full bg-primary text-white font-bold py-3 rounded-xl shadow-lg hover:opacity-90 transition mt-6">Crear mi cuenta</button>
+              </form>
+              <p class="text-center text-sm text-gray-500 p-4 flex-shrink-0 pb-safe">¿Ya tienes cuenta? <button onclick="toggleRegister(false); toggleLogin(true);" class="font-bold text-primary">Inicia sesión</button></p>
+        </div>
+
+        <div id="payment-card-overlay" class="modal-overlay fixed inset-0 bg-black bg-opacity-25 hidden z-[90] opacity-0" onclick="togglePaymentCardModal(false)"></div>
+        <div id="payment-card-drawer" class="modal-drawer fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl transform translate-y-full flex flex-col z-[100] h-[60%] p-6 space-y-4 pb-safe">
+              <header class="p-4 flex justify-between items-center flex-shrink-0">
+                <h2 class="text-2xl font-bold text-secondary">Añadir Tarjeta</h2>
+                <button onclick="togglePaymentCardModal(false)" class="text-gray-500"><i data-lucide="x" class="w-6 h-6"></i></button>
+              </header>
+              <form id="payment-card-form" class="space-y-4 overflow-y-auto">
+                <p class="text-sm text-gray-500">Es el último paso para finalizar tu compra.</p>
+                <div>
+                    <label class="font-semibold text-gray-600">Nombre del titular</label>
+                    <input type="text" id="card-holder-name" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg" placeholder="Ej: Ana García">
+                </div>
+                <div>
+                    <label class="font-semibold text-gray-600">Número de tarjeta</label>
+                    <div class="relative">
+                         <input type="text" id="card-number" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg pl-12" placeholder="0000 0000 0000 0000">
+                         <i data-lucide="credit-card" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    </div>
+                </div>
+                <div class="flex gap-4 mt-4">
+                    <div class="w-1/2">
+                        <label class="font-semibold text-gray-600">Caducidad</label>
+                        <input type="text" id="card-expiry" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg" placeholder="MM/AA">
+                    </div>
+                    <div class="w-1/2">
+                        <label class="font-semibold text-gray-600">CVV</label>
+                        <input type="text" id="card-cvv" required class="w-full mt-1 p-3 border border-gray-300 rounded-lg" placeholder="123">
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-primary text-white font-bold py-3 rounded-xl shadow-lg hover:opacity-90 transition mt-6">Confirmar y Pagar</button>
+              </form>
+        </div>
+
+
+        <div id="ticket-modal-overlay" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[90] items-center justify-center p-4 animate-fade-in" onclick="event.target === this && toggleTicketModal(false)">
+            <div class="w-full max-w-sm max-h-[90vh] flex flex-col">
+                <div id="ticket-modal-content" class="overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- ESTADO DE LA APLICACIÓN ---
+        let currentScreen = 'screen-home';
+        let shoppingCart = []; 
+        let savedRecipes = [];
+        let newSavedRecipesCount = 0;
+        let html5QrCode;
+        let isScanningPaused = false;
+        let currentStoreId = 'store1';
+        let previousScreen = 'screen-home';
+        let peakHoursDayOffset = 0;
+        let mapRenderer, mapScene, mapCamera, mapControls, animationFrameId, labelRenderer;
+        let floor0Group, floor1Group;
+        let mapChatbotTimeout;
+        
+        let userState = null; // Objeto del usuario logueado
+        let userDatabase = []; // Array para simular la DB de usuarios
+        let paymentIntent = false; // Flag para el flujo de pago
+
+        const screensWithNav = ['screen-home', 'screen-all-recipes', 'screen-saved-recipes', 'screen-user', 'screen-profile'];
+        
+        const synth = new Tone.Synth({
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.001, decay: 0.1, sustain: 0.01, release: 0.1 }
+        }).toDestination();
+        
+        // --- BASES DE DATOS ---
+        const storeDatabase = [
+            { id: 'store1', name: 'Supermercado Ilunión', address: 'Gran Vía, 42, Bilbao' },
+            { id: 'store2', name: 'Mercadona Centro', address: 'Calle Autonomía, 15, Bilbao' },
+            { id: 'store3', name: 'Carrefour Sestao', address: 'Centro Comercial Artea, Leioa' }
+        ];
+        const productDatabase = [
+            { id: 'p01', barcode: '8412345679193', name: 'Cebolla', price: 0.40, icon: 'onion' }, { id: 'p02', barcode: '8412345679186', name: 'Pimiento Rojo', price: 0.85, icon: 'bell' }, { id: 'p03', barcode: '8412345679179', name: 'Ajo', price: 0.50, icon: 'garlic' }, { id: 'p04', barcode: '8412345678905', name: 'Tomate', price: 0.30, icon: 'apple' }, { id: 'p05', barcode: '8412345678912', name: 'Lechuga', price: 0.90, icon: 'leaf' }, { id: 'p06', barcode: '8412345678929', name: 'Zanahoria', price: 0.20, icon: 'carrot' }, { id: 'p07', barcode: '8412345678936', name: 'Patata', price: 0.25, icon: 'potato' }, { id: 'p08', barcode: '8412345678943', name: 'Brócoli', price: 1.50, icon: 'broccoli' }, { id: 'p09', barcode: '8412345678950', name: 'Manzana', price: 0.45, icon: 'apple' }, { id: 'p10', barcode: '8412345678967', name: 'Plátano', price: 0.35, icon: 'banana' }, { id: 'p11', barcode: '8412345678974', name: 'Limón', price: 0.50, icon: 'citrus' }, { id: 'p12', barcode: '8412345678981', name: 'Pechuga de Pollo', price: 3.80, icon: 'drumstick' }, { id: 'p13', barcode: '8412345678998', name: 'Carne Picada', price: 4.50, icon: 'beef' }, { id: 'p14', barcode: '8412345679001', name: 'Huevos (docena)', price: 2.10, icon: 'egg' }, { id: 'p15', barcode: '8412345679018', name: 'Salmón', price: 6.50, icon: 'fish' }, { id: 'p16', barcode: '8412345679025', name: 'Lentejas (bote)', price: 1.10, icon: 'bean' }, { id: 'p17', barcode: '8412345679032', name: 'Leche', price: 0.95, icon: 'milk' }, { id: 'p18', barcode: '8412345679049', name: 'Queso Parmesano', price: 2.50, icon: 'cheese' }, { id: 'p19', barcode: '8412345679056', name: 'Yogur Natural', price: 0.40, icon: 'bowl' }, { id: 'p20', barcode: '8412345679063', name: 'Mantequilla', price: 1.80, icon: 'butter' }, { id: 'p21', barcode: '8412345679070', name: 'Espaguetis', price: 1.25, icon: 'wheat' }, { id: 'p22', barcode: '8412345679087', name: 'Arroz', price: 1.15, icon: 'rice' }, { id: 'p23', barcode: '8412345679094', name: 'Salsa de Tomate', price: 0.99, icon: 'jar-label' }, { id: 'p24', barcode: '8412345679100', name: 'Aceite de Oliva', price: 4.75, icon: 'droplet' }, { id: 'p25', barcode: '8412345679117', name: 'Pan de Molde', price: 1.50, icon: 'bread' }, { id: 'p26', barcode: '8412345679124', name: 'Caldo de Pollo', price: 1.30, icon: 'soup' }, { id: 'p27', barcode: '8412345679131', name: 'Harina', price: 0.80, icon: 'mountain' }, { id: 'p28', barcode: '8412345679148', name: 'Azúcar', price: 1.00, icon: 'cuboid' }, { id: 'p29', barcode: '8412345679155', name: 'Sal', price: 0.50, icon: 'gem' }, { id: 'p30', barcode: '8412345679162', name: 'Pimienta', price: 1.20, icon: 'pepper' },
+        ];
+        const recipeDatabase = [
+            { id: 'r01', title: 'Espaguetis a la Boloñesa', image: 'https://placehold.co/400x300/F5B7B1/78281F?text=Boloñesa', description: 'Un clásico italiano con una rica salsa de carne.', icon: 'cooking-pot', rating: 4.5, isFavorite: false, ingredientIds: ['p21', 'p13', 'p23', 'p01', 'p06'], steps: [{ description: 'Pica la cebolla y la zanahoria muy finas.' }, { description: 'Sofríe las verduras en una sartén con aceite de oliva a fuego medio.' }, { description: 'Añade la carne picada, sube el fuego y cocínala hasta que se dore.' }, { description: 'Vierte la salsa de tomate, salpimienta y deja cocinar 30 min a fuego lento.' }, { description: 'Mientras, cuece los espaguetis en agua con sal según las instrucciones del paquete.' }, { description: 'Sirve la pasta con la salsa boloñesa por encima y abundante queso parmesano.' }] }, 
+            { id: 'r02', title: 'Pollo al Ajillo', image: 'https://placehold.co/400x300/FAD7A0/AF601A?text=Pollo+Ajillo', description: 'Sencillo, rápido y lleno de sabor a ajo y aceite de oliva.', icon: 'cooking-pot', rating: 4.8, isFavorite: true, ingredientIds: ['p12', 'p03', 'p24', 'p11'], steps: [{ description: 'Corta las pechugas de pollo en trozos de bocado y salpimienta.' }, { description: 'Pela y lamina los dientes de ajo.' }, { description: 'Dora los trozos de pollo en una sartén con aceite de oliva a fuego fuerte. Retira y reserva.' }, { description: 'En la misma sartén, sofríe los ajos laminados con cuidado de que no se quemen.' }, { description: 'Vuelve a añadir el pollo a la sartén, vierte un chorrito de vino blanco o zumo de limón y deja que evapore.' }, { description: 'Sirve caliente, espolvoreando perejil picado por encima.' }] }, 
+            { id: 'r03', title: 'Tortilla de Patatas', image: 'https://placehold.co/400x300/F9E79F/B7950B?text=Tortilla', description: 'El plato estrella de la cocina española.', icon: 'egg', rating: 5.0, isFavorite: false, ingredientIds: ['p07', 'p14', 'p01', 'p24'], steps: [{ description: 'Pela las patatas y la cebolla. Córtalas en láminas finas.' }, { description: 'Fríe las patatas y la cebolla en abundante aceite a fuego medio-bajo hasta que estén tiernas.' }, { description: 'En un bol grande, bate los huevos con una pizca de sal.' }, { description: 'Escurre bien las patatas y mézclalas con los huevos batidos. Deja reposar 5 minutos.' }, { description: 'Cuaja la mezcla en una sartén con un poco de aceite. Dale la vuelta con ayuda de un plato para cocinarla por ambos lados.' }, { description: 'Sírvela jugosa o bien hecha, ¡a tu gusto!' }] }, 
+            { id: 'r04', title: 'Ensalada César con Pollo', image: 'https://placehold.co/400x300/D5F5E3/1D8348?text=Ensalada', description: 'Una ensalada completa y deliciosa.', icon: 'leaf', rating: 4.2, isFavorite: false, ingredientIds: ['p05', 'p12', 'p18', 'p25'], steps: [{ description: 'Cocina la pechuga de pollo a la plancha y córtala en tiras.' }, { description: 'Corta el pan de molde en cubos y tuéstalos en una sartén o en el horno para hacer los picatostes.' }, { description: 'Lava y corta la lechuga.' }, { description: 'Prepara la salsa César mezclando yogur, anchoas, parmesano, ajo y limón (o usa una comprada).' }, { description: 'En un bol grande, mezcla la lechuga, el pollo y los picatostes con la salsa.' }, { description: 'Sirve inmediatamente con lascas de queso parmesano por encima.' }] }, 
+            { id: 'r05', title: 'Pan con Tomate', image: 'https://placehold.co/400x300/E6B0AA/943126?text=Pan+Tomate', description: 'El desayuno o aperitivo más simple y delicioso.', icon: 'bread', rating: 4.9, isFavorite: true, ingredientIds: ['p25', 'p04', 'p03', 'p24'], steps: [{ description: 'Tuesta una rebanada de pan.' }, { description: 'Frota un diente de ajo sobre la superficie del pan tostado.' }, { description: 'Corta un tomate por la mitad y frótalo sobre el pan hasta que quede bien impregnado.' }, { description: 'Añade un chorrito de aceite de oliva y una pizca de sal.' }] }, 
+            { id: 'r06', title: 'Pollo a la Plancha', image: 'https://placehold.co/400x300/A2D9CE/0E6251?text=Pollo+Plancha', description: 'Una opción sana y rápida para cualquier comida.', icon: 'drumstick', rating: 4.0, isFavorite: false, ingredientIds: ['p12', 'p11', 'p29', 'p30'], steps: [{ description: 'Salpimienta las pechugas de pollo por ambos lados.' }, { description: 'Calienta una plancha o sartén a fuego fuerte con unas gotas de aceite.' }, { description: 'Cocina el pollo unos 4-5 minutos por cada lado, hasta que esté dorado y bien hecho.' }, { description: 'Justo antes de servir, exprime un poco de zumo de limón por encima.' }] }, 
+            { id: 'r07', title: 'Ensalada de Tomate', image: 'https://placehold.co/400x300/CB4335/641E16?text=Ensalada+Tomate', description: 'Refrescante, sencilla y llena de sabor.', icon: 'apple', rating: 4.6, isFavorite: false, ingredientIds: ['p04', 'p01', 'p24', 'p29'], steps: [{ description: 'Lava y corta los tomates en rodajas o gajos.' }, { description: 'Corta la cebolla en aros muy finos.' }, { description: 'Coloca el tomate y la cebolla en un plato.' }, { description: 'Aliña con un buen chorro de aceite de oliva y sal al gusto.' }] }
+        ];
+        const offersDatabase = [
+            { id: 'o01', title: 'Aceite de Oliva Virgen Extra', description: '2ª UNIDAD AL 70%', image: 'https://placehold.co/600x300/F3E5AB/4A2311?text=Aceite+de+Oliva', oldPrice: 5.99, newPrice: 4.19, type: 'discount', layout: 'full' },
+            { id: 'o02', title: 'Queso Curado de Oveja', description: 'Cuña 250g', image: 'https://placehold.co/400x500/F9E79F/873600?text=Queso', oldPrice: 4.50, newPrice: 3.75, type: 'discount', layout: 'half' },
+            { id: 'o03', title: 'Vino Tinto Crianza', description: 'Botella 75cl', image: 'https://placehold.co/400x400/D5DBDB/943126?text=Vino', oldPrice: null, newPrice: null, type: '2x1', layout: 'half' },
+            { id: 'o04', title: 'Salmón Noruego Fresco', description: 'Lomo 300g', image: 'https://placehold.co/400x400/A9CCE3/1A5276?text=Salmón', oldPrice: 8.50, newPrice: 6.95, type: 'discount', layout: 'half' },
+            { id: 'o05', title: 'Cereales de Desayuno', description: 'Caja 500g', image: 'https://placehold.co/400x400/F5CBA7/935116?text=Cereales', oldPrice: null, newPrice: null, type: '3x2', layout: 'half' }
+        ];
+        const peakHoursData = { 0: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], 1: [5, 15, 25, 40, 55, 60, 50, 45, 40, 30, 20, 10, 5], 2: [8, 18, 28, 42, 58, 65, 55, 50, 42, 35, 25, 15, 8], 3: [12, 22, 35, 48, 62, 70, 60, 55, 48, 40, 30, 20, 10], 4: [15, 25, 40, 55, 70, 75, 65, 60, 55, 45, 35, 25, 15], 5: [20, 30, 45, 60, 75, 85, 90, 80, 75, 65, 55, 45, 30], 6: [30, 45, 60, 75, 85, 95, 100, 90, 80, 70, 60, 50, 40] };
+        const locationData = [
+            { name: 'Entrada', floor: 0, x: -12, y: 3, z: 0, keywords: ['entrada'], type: 'entry' }, { name: 'Salida', floor: 0, x: -12, y: 3, z: 8, keywords: ['salida', 'cajas'], type: 'exit' }, { name: 'Frutas y Verduras', floor: 0, x: -10, y: 3, z: -5, keywords: ['fruta', 'verdura', 'manzana', 'platano', 'lechuga', 'tomate', 'cebolla', 'patata', 'pimiento', 'ajo', 'zanahoria', 'brócoli', 'limón'] }, { name: 'Carnicería y Pescadería', floor: 0, x: 10, y: 3, z: -5, keywords: ['carne', 'pollo', 'pescado', 'salmon', 'ternera', 'picada', 'pechuga', 'filete'] }, { name: 'Charcutería y Quesos', floor: 0, x: -10, y: 3, z: 8, keywords: ['queso', 'jamon', 'embutido', 'parmesano', 'chorizo', 'salchichon'] }, { name: 'Panadería y Pastelería', floor: 0, x: 0, y: 3, z: 12, keywords: ['pan', 'pastel', 'bolleria', 'tarta', 'pan de molde', 'croissant', 'magdalena'] }, { name: 'Congelados', floor: 0, x: 5, y: 3, z: -5, keywords: ['congelado', 'helado', 'pizza', 'verdura congelada', 'pescado congelado'] }, { name: 'Lácteos y Huevos', floor: 1, x: 0, y: 3, z: 10, keywords: ['leche', 'yogur', 'huevo', 'mantequilla', 'nata'] }, { name: 'Despensa', floor: 1, x: 0, y: 3, z: 5, keywords: ['aceite', 'sal', 'azucar', 'pimienta', 'harina', 'salsa de tomate', 'caldo', 'lentejas', 'arroz', 'pasta', 'espaguetis', 'cereales', 'galletas', 'conservas'] }, { name: 'Bebidas', floor: 1, x: -5, y: 3, z: 0, keywords: ['agua', 'refresco', 'zumo', 'cerveza', 'vino', 'cola', 'naranja'] }, { name: 'Bebés y Niños', floor: 1, x: -10, y: 3, z: 5, keywords: ['bebe', 'pañales', 'potitos', 'leche en polvo', 'toallitas'] }, { name: 'Higiene', floor: 1, x: 10, y: 3, z: 5, keywords: ['champu', 'jabon', 'dentifrico', 'higiene', 'gel', 'desodorante', 'papel higienico'] }, { name: 'Limpieza', floor: 1, x: 10, y: 3, z: -5, keywords: ['limpieza', 'lejia', 'detergente', 'suavizante', 'fregasuelos'] }
+        ];
+        
+        // --- LÓGICA DE NAVEGACIÓN ---
+        function changeScreen(screenId) {
+            if (currentScreen === 'screen-scan' && screenId !== 'screen-scan') stopScanner();
+            if (currentScreen === 'screen-map') stopMap();
+
+            const mainContent = document.getElementById('main-content');
+            Array.from(mainContent.children).forEach(child => {
+                if(child.id.startsWith('screen-')) child.classList.add('hidden');
+            });
+
+            const newScreen = document.getElementById(screenId);
+            if(newScreen) {
+                newScreen.classList.remove('hidden');
+                newScreen.classList.add('flex');
+                currentScreen = screenId;
+            }
+
+            const mainNav = document.getElementById('main-nav');
+            const fab = document.getElementById('home-fab-container');
+            
+            const navScreens = ['screen-home', 'screen-all-recipes', 'screen-saved-recipes', 'screen-user', 'screen-profile'];
+            if (navScreens.includes(screenId)) {
+                mainNav.classList.remove('hidden');
+                mainNav.classList.add('flex');
+            } else {
+                mainNav.classList.add('hidden');
+                mainNav.classList.remove('flex');
+            }
+            
+            if (screenId === 'screen-home') {
+                fab.classList.remove('hidden');
+            } else {
+                fab.classList.add('hidden');
+            }
+            if (screenId === 'screen-scan') startScanner();
+            if (screenId === 'screen-map') initMap();
+            if (screenId === 'screen-all-recipes') renderAllRecipes();
+            if (screenId === 'screen-saved-recipes') renderSavedRecipes();
+            if (screenId === 'screen-profile') renderProfile();
+
+            updateNavActiveState(screenId);
+            lucide.createIcons();
+        }
+
+        function updateNavActiveState(activeScreenId) {
+            const navButtons = document.querySelectorAll('#main-nav button');
+            navButtons.forEach(btn => {
+                const btnScreen = btn.dataset.screen;
+                const isActive = (btnScreen === activeScreenId) || (btnScreen === 'screen-user' && activeScreenId === 'screen-profile');
+                if (isActive) { btn.classList.remove('text-gray-400'); btn.classList.add('text-secondary'); } 
+                else { btn.classList.add('text-gray-400'); btn.classList.remove('text-secondary'); }
+            });
+        }
+        
+        // --- LÓGICA DE AUTENTICACIÓN Y PERFIL ---
+        function handleHomeProfileClick() {
+            if (userState) changeScreen('screen-profile'); else changeScreen('screen-user');
+        }
+
+        function handleUserNavClick() {
+            if (userState) changeScreen('screen-profile'); else changeScreen('screen-user');
+        }
+
+        function toggleModal(modalName, show) {
+            const overlay = document.getElementById(`${modalName}-overlay`);
+            const drawer = document.getElementById(`${modalName}-drawer`);
+            if (!overlay || !drawer) return;
+
+            if (show) {
+                overlay.classList.remove('hidden');
+                drawer.classList.remove('hidden');
+                setTimeout(() => {
+                    overlay.classList.remove('opacity-0');
+                    drawer.classList.remove('translate-y-full');
+                }, 10);
+            } else {
+                overlay.classList.add('opacity-0');
+                drawer.classList.add('translate-y-full');
+                setTimeout(() => {
+                    overlay.classList.add('hidden');
+                    drawer.classList.add('hidden');
+                }, 300);
+            }
+        }
+
+        function toggleLogin(show) { toggleModal('login', show); }
+        function toggleRegister(show) { toggleModal('register', show); }
+        function togglePaymentCardModal(show) { toggleModal('payment-card', show); }
+
+        function hideWelcomeDrawer() {
+            document.getElementById('welcome-drawer-overlay').classList.add('opacity-0');
+            document.getElementById('welcome-drawer').classList.add('translate-y-full');
+            setTimeout(() => {
+                document.getElementById('welcome-drawer-overlay').classList.add('hidden');
+                document.getElementById('welcome-drawer').classList.add('hidden');
+                // Al ocultar el cajón de bienvenida, aseguramos que la navegación y el FAB sean visibles
+                document.getElementById('main-nav').classList.remove('hidden');
+                document.getElementById('home-fab-container').classList.remove('hidden');
+                document.getElementById('main-nav').classList.add('flex');
+            }, 500);
+        }
+
+        function showLoginFromWelcome() {
+            hideWelcomeDrawer();
+            toggleLogin(true);
+        }
+
+        function showRegisterFromWelcome() {
+            hideWelcomeDrawer();
+            toggleRegister(true);
+        }
+
+        // --- NUEVA LÓGICA DE LOGIN CON SUPABASE ---
+        async function handleLogin(event) {
+            event.preventDefault();
+            const form = event.target;
+            const email = form.querySelector('input[type="email"]').value;
+            const password = form.querySelector('input[type="password"]').value;
+            
+            try {
+                // Intento de login con Supabase
+                const { data, error } = await supabase.auth.signInWithPassword({
+                    email: email,
+                    password: password,
+                });
+
+                if (error) {
+                    let msg = "Credenciales incorrectas";
+                    if (error.message.includes("Email not confirmed")) {
+                        msg = "Correo no verificado. Por favor revisa tu bandeja de entrada.";
+                    }
+                    throw new Error(msg);
+                }
+
+                if (data.user) {
+                    // Login exitoso, construir estado local
+                    userState = {
+                        name: data.user.user_metadata.full_name || email.split('@')[0],
+                        email: data.user.email,
+                        password: '', // No guardamos pass
+                        card: null, 
+                        cardHolder: null, 
+                        cardExpiry: null, 
+                        profilePicture: null,
+                        purchaseHistory: []
+                    };
+                    updateUIAfterLogin();
+                    toggleLogin(false);
+                    
+                    if (paymentIntent) {
+                        paymentIntent = false;
+                        if (userState.card) {
+                            document.getElementById('final-total').textContent = calculateTotalPrice().toFixed(2) + ' €';
+                            changeScreen('screen-payment');
+                        } else {
+                            togglePaymentCardModal(true);
+                        }
+                    } else {
+                        changeScreen('screen-home');
+                    }
+                }
+
+            } catch (error) {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
+                modal.innerHTML = `<div class="bg-white rounded-lg p-8 shadow-2xl text-center"><p class="text-lg font-semibold mb-4">Error de inicio de sesión</p><p class="text-gray-600 mb-6">${error.message}</p><button onclick="this.closest('.fixed').remove()" class="bg-primary text-white font-bold py-2 px-6 rounded-lg">Entendido</button></div>`;
+                document.body.appendChild(modal);
+            }
+        }
+
+        // --- NUEVA LÓGICA DE REGISTRO CON SUPABASE ---
+        async function handleRegister(event) {
+            event.preventDefault();
+            const form = event.target;
+            const name = form.querySelector('input[type="text"]').value;
+            const email = form.querySelector('input[type="email"]').value;
+            const password = form.querySelector('input[type="password"]').value;
+
+            try {
+                const { data, error } = await supabase.auth.signUp({
+                    email: email,
+                    password: password,
+                    options: {
+                        data: {
+                            full_name: name,
+                        },
+                    },
+                });
+
+                if (error) throw error;
+
+                // Si requiere confirmación de email (Double Opt-in)
+                if (data.user && !data.session) {
+                    const modal = document.createElement('div');
+                    modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
+                    modal.innerHTML = `<div class="bg-white rounded-lg p-8 shadow-2xl text-center"><p class="text-lg font-semibold mb-4">Verifica tu correo</p><p class="text-gray-600 mb-6">Te hemos enviado un enlace a <strong>${email}</strong>.<br>Haz clic en él para activar tu cuenta.</p><button onclick="this.closest('.fixed').remove(); toggleRegister(false); toggleLogin(true);" class="bg-primary text-white font-bold py-2 px-6 rounded-lg">Entendido</button></div>`;
+                    document.body.appendChild(modal);
+                } 
+                // Si entra directo (autocorfirmado o sin email confirm)
+                else if (data.session) {
+                    userState = { 
+                        name: name, 
+                        email: email, 
+                        password: '',
+                        card: null,
+                        cardHolder: null, 
+                        cardExpiry: null, 
+                        profilePicture: null,
+                        purchaseHistory: []
+                    };
+                    updateUIAfterLogin();
+                    toggleRegister(false);
+                    changeScreen('screen-home');
+                }
+
+            } catch (error) {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
+                modal.innerHTML = `<div class="bg-white rounded-lg p-8 shadow-2xl text-center"><p class="text-lg font-semibold mb-4">Error de registro</p><p class="text-gray-600 mb-6">${error.message}</p><button onclick="this.closest('.fixed').remove()" class="bg-primary text-white font-bold py-2 px-6 rounded-lg">Entendido</button></div>`;
+                document.body.appendChild(modal);
+            }
+        }
+
+        // --- NUEVA LÓGICA DE LOGIN CON GOOGLE ---
+        async function handleGoogleLogin() {
+            try {
+                const { data, error } = await supabase.auth.signInWithOAuth({
+                    provider: 'google',
+                    options: {
+                        redirectTo: window.location.href // Vuelve a esta misma página
+                    }
+                });
+                if (error) throw error;
+            } catch (error) {
+                console.error("Error Google:", error);
+                alert("Error al iniciar con Google: " + error.message);
+            }
+        }
+
+        function handlePaymentCardForm(event) {
+            event.preventDefault();
+            if (!userState) return;
+
+            const form = event.target;
+            const cardHolder = form.querySelector('#card-holder-name').value;
+            const cardNumber = form.querySelector('#card-number').value;
+            const cardExpiry = form.querySelector('#card-expiry').value;
+
+            userState.cardHolder = cardHolder;
+            userState.card = `${cardNumber.slice(0,4)}********${cardNumber.slice(-4)}`;
+            userState.cardExpiry = cardExpiry;
+
+            togglePaymentCardModal(false);
+            document.getElementById('final-total').textContent = calculateTotalPrice().toFixed(2) + ' €';
+            changeScreen('screen-payment');
+        }
+
+        async function handleLogout() {
+            await supabase.auth.signOut();
+            userState = null;
+            updateUIAfterLogout();
+            changeScreen('screen-home');
+            showWelcomeDrawer();
+        }
+
+        function showWelcomeDrawer() {
+            document.getElementById('welcome-drawer-overlay').classList.remove('hidden');
+            document.getElementById('welcome-drawer').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('welcome-drawer-overlay').classList.remove('opacity-0');
+                document.getElementById('welcome-drawer').classList.remove('translate-y-full');
+            }, 10);
+        }
+
+        function updateUIAfterLogin() {
+            if (!userState) return;
+            renderProfile();
+            updateProfilePictures();
+            hideWelcomeDrawer(); // Hide the drawer after login
+        }
+
+        function updateUIAfterLogout() {
+            updateProfilePictures();
+        }
+
+        function handleProfilePictureChange(event) {
+            const file = event.target.files[0];
+            if (!file || !userState) return;
+            const imageUrl = URL.createObjectURL(file);
+            userState.profilePicture = imageUrl;
+            updateProfilePictures();
+        }
+
+        function updateProfilePictures() {
+            const profileImg = document.getElementById('profile-img');
+            const profileIcon = document.getElementById('profile-icon');
+            const homeProfileImg = document.getElementById('home-profile-img');
+            const homeProfileIcon = document.getElementById('home-profile-icon');
+
+            if (userState && userState.profilePicture) {
+                profileImg.src = userState.profilePicture;
+                homeProfileImg.src = userState.profilePicture;
+                profileImg.classList.remove('hidden');
+                homeProfileImg.classList.remove('hidden');
+                profileIcon.classList.add('hidden');
+                homeProfileIcon.classList.add('hidden');
+            } else {
+                profileImg.src = '';
+                homeProfileImg.src = '';
+                profileImg.classList.add('hidden');
+                homeProfileImg.classList.add('hidden');
+                profileIcon.classList.remove('hidden');
+                homeProfileIcon.classList.remove('hidden');
+            }
+        }
+        
+        function renderProfile() {
+            if (!userState) return;
+            document.getElementById('profile-name').textContent = userState.name;
+            document.getElementById('profile-email').textContent = userState.email;
+            
+            // Render card info only if it exists
+            const cardElement = document.querySelector('.credit-card');
+            if (userState.card) {
+                cardElement.classList.remove('hidden');
+                document.getElementById('profile-card-number').textContent = userState.card.replace(/(.{4})/g, '$1 ').trim();
+                document.getElementById('profile-card-holder').textContent = userState.cardHolder;
+                document.getElementById('profile-card-expiry').textContent = `Exp. ${userState.cardExpiry}`;
+            } else {
+                cardElement.classList.add('hidden');
+            }
+
+            const historyContainer = document.getElementById('ticket-history');
+            historyContainer.innerHTML = '';
+            
+            const currentMonthName = new Date().toLocaleString('es-ES', { month: 'long' });
+            document.getElementById('monthly-spend-title').textContent = `Gasto en ${currentMonthName.charAt(0).toUpperCase() + currentMonthName.slice(1)}`;
+
+            const currentMonthPurchases = userState.purchaseHistory.filter(p => new Date(p.isoDate).getMonth() === new Date().getMonth());
+            const monthlyTotal = currentMonthPurchases.reduce((sum, p) => sum + p.total, 0);
+            
+            const spendAmountEl = document.getElementById('monthly-spend-amount');
+            const spendContextEl = document.getElementById('monthly-spend-context');
+            
+            if (currentMonthPurchases.length > 0) {
+                spendAmountEl.innerHTML = `<span class="text-2xl font-bold text-secondary">${monthlyTotal.toFixed(2)}€</span>`;
+                spendContextEl.textContent = `Calculado a partir de ${currentMonthPurchases.length} compra${currentMonthPurchases.length > 1 ? 's' : ''} este mes.`;
+            } else {
+                spendAmountEl.innerHTML = `<span class="text-2xl font-bold text-gray-400">0,00€</span>`;
+                spendContextEl.textContent = 'Aún no has realizado ninguna compra este mes.';
+            }
+
+            const progressBar = document.getElementById('progress-bar');
+            const circumference = 2 * Math.PI * 45;
+            const percentage = Math.min(100, (monthlyTotal / 300) * 100); // Simulación: 300€ es el 100%
+            const offset = circumference - (percentage / 100) * circumference;
+            progressBar.style.strokeDashoffset = offset;
+
+            if(userState.purchaseHistory.length > 0) {
+                userState.purchaseHistory.slice(0, 3).forEach(ticket => {
+                    const ticketEl = document.createElement('div');
+                    ticketEl.className = 'bg-white p-3 rounded-lg shadow-sm flex items-center justify-between cursor-pointer hover:bg-gray-50 transition';
+                    ticketEl.onclick = () => toggleTicketModal(true, ticket.id);
+                    ticketEl.innerHTML = `
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center mr-3">
+                                <i data-lucide="receipt" class="text-primary"></i>
+                            </div>
+                            <div>
+                                <p class="font-semibold text-secondary">${ticket.store}</p>
+                                <p class="text-sm text-gray-500">${ticket.date}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <p class="font-bold text-secondary mr-2">${ticket.total.toFixed(2)}€</p>
+                            <i data-lucide="chevron-right" class="text-gray-400"></i>
+                        </div>
+                    `;
+                    historyContainer.appendChild(ticketEl);
+                });
+            } else {
+                historyContainer.innerHTML = `<p class="text-center text-sm text-gray-500 py-4">Aún no has realizado ninguna compra.</p>`;
+            }
+            
+            lucide.createIcons();
+        }
+
+        function toggleTicketModal(show, ticketId = null) {
+            const overlay = document.getElementById('ticket-modal-overlay');
+            if (show && ticketId) {
+                renderTicketDetails(ticketId);
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+            } else {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+        }
+
+        function renderTicketDetails(ticketId) {
+            const ticket = userState.purchaseHistory.find(t => t.id === ticketId);
+            if (!ticket) return;
+
+            const contentEl = document.getElementById('ticket-modal-content');
+            
+            let itemsHtml = ticket.items.map(item => `
+                <div class="grid grid-cols-6 gap-2 text-sm">
+                    <div class="col-span-4">
+                        <p>${item.product.name}</p>
+                        <p class="text-xs text-gray-500">${item.quantity} x ${item.product.price.toFixed(2)}€</p>
+                    </div>
+                    <div class="col-span-2 text-right font-medium">
+                        ${(item.product.price * item.quantity).toFixed(2)}€
+                    </div>
+                </div>
+            `).join('');
+            
+            const subtotal = ticket.items.reduce((acc, item) => acc + (item.product.price * item.quantity), 0);
+            const iva = subtotal * 0.10; // Simulación 10% IVA
+            const total = subtotal + iva;
+
+            contentEl.innerHTML = `
+                <div class="receipt-container">
+                    <button onclick="toggleTicketModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-gray-800 z-20"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    <div class="receipt-content receipt-font text-gray-800">
+                        <div class="text-center mb-6">
+                            <h3 class="text-2xl font-bold font-sans">${ticket.store}</h3>
+                            <p class="text-sm">${storeDatabase.find(s => s.name === ticket.store).address}</p>
+                            <p class="text-sm">NIF: A12345678</p>
+                            <p class="text-xs mt-2">TICKET SIMPLIFICADO</p>
+                        </div>
+
+                        <div class="text-xs mb-4 space-y-1">
+                            <p class="flex justify-between"><span>TRANS:</span> <span>${ticket.id.slice(-10)}</span></p>
+                            <p class="flex justify-between"><span>FECHA:</span> <span>${new Date(ticket.isoDate).toLocaleDateString('es-ES')}</span></p>
+                            <p class="flex justify-between"><span>HORA:</span> <span>${new Date(ticket.isoDate).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span></p>
+                        </div>
+
+                        <div class="border-t border-b border-dashed border-gray-400 py-4 my-4 space-y-3">
+                            ${itemsHtml}
+                        </div>
+
+                        <div class="py-2 space-y-1 text-sm">
+                            <div class="flex justify-between font-medium">
+                                <span>SUBTOTAL</span>
+                                <span>${subtotal.toFixed(2)}€</span>
+                            </div>
+                            <div class="flex justify-between text-gray-600">
+                                <span>IVA (10%)</span>
+                                <span>${iva.toFixed(2)}€</span>
+                            </div>
+                        </div>
+
+                        <div class="border-t-2 border-dashed border-gray-400 pt-4 mt-2 text-center">
+                            <p class="text-lg font-bold">TOTAL</p>
+                            <p class="text-4xl font-bold tracking-wider">${total.toFixed(2)}€</p>
+                        </div>
+                        
+                        <div class="text-center mt-6">
+                            <svg id="barcode" class="mx-auto h-12"></svg>
+                            <p class="text-center text-sm mt-4">¡Gracias por tu compra!</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            try {
+                JsBarcode("#barcode", ticket.id, {
+                    format: "CODE128",
+                    lineColor: "#262626",
+                    width: 2,
+                    height: 50,
+                    displayValue: false
+                });
+            } catch (e) {
+                console.error("Error al generar el código de barras:", e);
+            }
+            lucide.createIcons();
+        }
+
+        // --- LÓGICA DEL ESCÁNER, CARRITO, RECETAS, ETC. ---
+        function startScanner() { if (html5QrCode && html5QrCode.isScanning) return; html5QrCode = new Html5Qrcode("scan-reader"); const qrCodeSuccessCallback = (decodedText, decodedResult) => { if (isScanningPaused) return; const product = productDatabase.find(p => p.barcode === decodedText); if (product) { addProductToCart(product.id); showScanSuccessFeedback(); isScanningPaused = true; setTimeout(() => { isScanningPaused = false; }, 2000); } }; const config = { fps: 10, qrbox: { width: 250, height: 150 } }; html5QrCode.start({ facingMode: "environment" }, config, qrCodeSuccessCallback).then(() => { document.getElementById('scan-placeholder').style.display = 'none'; document.getElementById('scan-line').classList.remove('hidden'); }).catch(err => { console.error("Error al iniciar la cámara.", err); document.getElementById('scan-placeholder').innerHTML = `<i data-lucide="video-off" class="text-4xl text-red-400"></i><p class="text-red-400 z-10 mt-2">Error al iniciar la cámara</p>`; lucide.createIcons(); }); }
+        function stopScanner() { if (html5QrCode && html5QrCode.isScanning) { html5QrCode.stop().catch(err => {}); html5QrCode = null; document.getElementById('scan-placeholder').style.display = 'flex'; document.getElementById('scan-line').classList.add('hidden'); } }
+        function manualScanTrigger() { isScanningPaused = false; showScanSuccessFeedback(); }
+        function showScanSuccessFeedback() { playScanSound(); if (navigator.vibrate) navigator.vibrate(100); }
+        function playScanSound() { Tone.start(); synth.triggerAttackRelease("C6", "32n"); }
+        function addProductToCart(productId) { const product = productDatabase.find(p => p.id === productId); if (!product) return; const existingCartItem = shoppingCart.find(item => item.product.id === productId); let isNew = false; if (existingCartItem) { existingCartItem.quantity++; } else { shoppingCart.unshift({ product: product, quantity: 1 }); isNew = true; } updateAllUI(isNew); }
+        function updateCartItemQuantity(productId, change) { const cartItemIndex = shoppingCart.findIndex(item => item.product.id === productId); if (cartItemIndex === -1) return; const cartItem = shoppingCart[cartItemIndex]; if (cartItem.quantity + change <= 0) { const productListDiv = document.getElementById('scan-product-list'); const elementToRemove = Array.from(productListDiv.children).find(child => child.dataset.productId === productId); if (elementToRemove) { elementToRemove.classList.add('animate-fade-out'); } setTimeout(() => { shoppingCart.splice(cartItemIndex, 1); updateAllUI(false); }, 400); } else { cartItem.quantity += change; updateAllUI(false); } }
+        function updateAllUI(isNewItem = false) { const total = calculateTotalPrice(); document.getElementById('scan-cart-total-price').textContent = total.toFixed(2) + ' €'; updateCartBadge(); renderProductList(isNewItem); renderCart(); lucide.createIcons(); }
+        function calculateTotalPrice() { return shoppingCart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0); }
+        function updateCartBadge() { const totalItems = shoppingCart.reduce((sum, item) => sum + item.quantity, 0); document.getElementById('scan-cart-badge').textContent = totalItems; }
+        function renderProductList(isNewItem) { const productListDiv = document.getElementById('scan-product-list'); if (shoppingCart.length === 0) { productListDiv.innerHTML = `<div id="scan-empty-cart" class="text-center text-gray-400 opacity-75 mt-8 flex flex-col items-center"><i data-lucide="shopping-cart" class="w-24 h-24"></i><p class="mt-4 text-lg font-semibold text-secondary">Carrito vacío</p><p class="text-sm">Escanea los artículos.</p></div>`; } else { const emptyCartMessage = document.getElementById('scan-empty-cart'); if (emptyCartMessage) emptyCartMessage.classList.add('hidden'); productListDiv.innerHTML = ''; shoppingCart.forEach((item, index) => { const productElement = document.createElement('div'); productElement.dataset.productId = item.product.id; const animateClass = isNewItem && index === 0 ? 'animate-fade-in' : ''; productElement.className = `bg-white p-3 rounded-lg shadow-sm flex items-center justify-between ${animateClass}`; productElement.innerHTML = `<div class="flex items-center"><i data-lucide="${item.product.icon}" class="text-2xl text-primary mr-4"></i><div><p class="font-semibold text-secondary">${item.product.name}</p><p class="text-sm text-gray-500">${item.product.price.toFixed(2)} € / ud.</p></div></div><div class="flex items-center gap-2"><button onclick="updateCartItemQuantity('${item.product.id}', -1)" class="w-8 h-8 rounded-full bg-gray-200">-</button><span class="font-bold w-6 text-center">${item.quantity}</span><button onclick="updateCartItemQuantity('${item.product.id}', 1)" class="w-8 h-8 rounded-full bg-gray-200">+</button></div>`; productListDiv.appendChild(productElement); }); } }
+        function toggleCart(show) {
+            const overlay = document.getElementById('scan-cart-overlay');
+            const drawer = document.getElementById('scan-cart-drawer');
+            if (show) {
+                renderCart();
+                overlay.classList.remove('hidden');
+                drawer.classList.remove('hidden');
+                setTimeout(() => {
+                    overlay.classList.remove('opacity-0');
+                    drawer.classList.remove('translate-y-full');
+                }, 10);
+            } else {
+                overlay.classList.add('opacity-0');
+                drawer.classList.add('translate-y-full');
+                setTimeout(() => {
+                    overlay.classList.add('hidden');
+                    drawer.classList.add('hidden');
+                }, 300);
+            }
+        }
+        function renderCart() { const cartItemsDiv = document.getElementById('scan-cart-items'); cartItemsDiv.innerHTML = ''; if (shoppingCart.length === 0) { cartItemsDiv.innerHTML = `<div class="text-center text-gray-400 mt-8"><i data-lucide="shopping-cart" class="w-16 h-16 mx-auto"></i><p class="mt-4 text-lg">Tu carrito está vacío</p></div>`; } else { shoppingCart.forEach(item => { const itemElement = document.createElement('div'); itemElement.className = 'flex items-center justify-between py-3 border-b'; itemElement.innerHTML = `<div class="flex items-center"><i data-lucide="${item.product.icon}" class="text-2xl text-primary mr-4"></i><div><p class="font-semibold">${item.product.name}</p><p class="text-sm text-gray-500">${item.product.price.toFixed(2)} €</p></div></div><div class="flex items-center gap-2"><button onclick="updateCartItemQuantity('${item.product.id}', -1)" class="w-8 h-8 rounded-full bg-gray-200">-</button><span class="font-bold w-6 text-center">${item.quantity}</span><button onclick="updateCartItemQuantity('${item.product.id}', 1)" class="w-8 h-8 rounded-full bg-gray-200">+</button></div>`; cartItemsDiv.appendChild(itemElement); }); } lucide.createIcons(); }
+        function clearCart() { shoppingCart = []; updateAllUI(false); }
+        function finishShopping() {
+            if (shoppingCart.length === 0) {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+                modal.innerHTML = `<div class="bg-white rounded-lg p-8 shadow-2xl text-center"><p class="text-lg font-semibold mb-4">Tu cesta está vacía</p><button onclick="this.parentElement.parentElement.remove()" class="bg-primary text-white font-bold py-2 px-6 rounded-lg">Entendido</button></div>`;
+                document.body.appendChild(modal);
+                return;
+            }
+            if (!userState) {
+                paymentIntent = true;
+                toggleCart(false);
+                showWelcomeDrawer();
+                return;
+            }
+            // If user is logged in, but has no card, prompt for it
+            if (!userState.card) {
+                togglePaymentCardModal(true);
+                return;
+            }
+            document.getElementById('final-total').textContent = calculateTotalPrice().toFixed(2) + ' €';
+            changeScreen('screen-payment');
+        }
+        function showRecipes() { 
+            if (userState) {
+                const now = new Date();
+                const newTicket = {
+                    id: `t${Date.now()}`,
+                    store: storeDatabase.find(s => s.id === currentStoreId).name,
+                    date: now.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }),
+                    isoDate: now.toISOString(),
+                    total: calculateTotalPrice(),
+                    items: [...shoppingCart]
+                };
+                userState.purchaseHistory.unshift(newTicket);
+            }
+            generateRecipes(); 
+            changeScreen('screen-recipes'); 
+            resetApp();
+        }
+        function generateRecipes() { const recipeListDiv = document.getElementById('recipe-list'); recipeListDiv.innerHTML = ''; const productIdsInCart = new Set(shoppingCart.map(item => item.product.id)); let recipesGenerated = 0; recipeDatabase.forEach(recipe => { const requiredIds = new Set(recipe.ingredientIds); let ownedIngredientsCount = 0; requiredIds.forEach(id => { if (productIdsInCart.has(id)) ownedIngredientsCount++; }); if (ownedIngredientsCount >= 1) { addRecipeCard(recipe, productIdsInCart, 'screen-recipes'); recipesGenerated++; } }); if (recipesGenerated === 0) recipeListDiv.innerHTML = `<p class="text-gray-500 text-center mt-8 px-4">No hay recetas para tu compra.</p>`; lucide.createIcons(); }
+        function addRecipeCard(recipe, productIdsInCart, fromScreen) {
+            const containerId = fromScreen === 'screen-home' ? 'home-recipe-feed' : fromScreen === 'screen-recipes' ? 'recipe-list' : 'saved-recipes-list';
+            const recipeListDiv = document.getElementById(containerId);
+            const recipeElement = document.createElement('div');
+            const isHome = fromScreen === 'screen-home';
+            const isPostPurchase = fromScreen === 'screen-recipes';
+
+            if (isHome) {
+                recipeElement.className = 'block animate-fade-in cursor-pointer group w-40 flex-shrink-0';
+                recipeElement.onclick = (event) => {
+                    event.preventDefault();
+                    showRecipeDetail(recipe.id, fromScreen);
+                };
+                const ratingHtml = Array(5).fill(0).map((_, i) => `<i data-lucide="star" class="w-4 h-4 ${i < Math.round(recipe.rating) ? 'text-yellow-400 fill-current' : 'text-gray-300'}"></i>`).join('');
+                
+                recipeElement.innerHTML = `
+                    <div class="relative overflow-hidden rounded-lg">
+                        <img src="${recipe.image}" class="w-full h-32 object-cover transition-transform group-hover:scale-105">
+                    </div>
+                    <div class="pt-2 flex flex-col h-32">
+                        <div class="flex-grow overflow-hidden">
+                            <h3 class="font-medium text-md text-wrap group-hover:text-primary">${recipe.title}</h3>
+                            <p class="text-gray-600 text-sm mt-1">${recipe.description}</p>
+                        </div>
+                        <div class="flex items-center mt-2">
+                            ${ratingHtml}<span class="text-xs text-gray-500 ml-1">(${recipe.rating})</span>
+                        </div>
+                    </div>`;
+
+            } else {
+                recipeElement.className = 'block bg-white p-4 rounded-xl shadow-md animate-fade-in';
+                const ingredientHtml = recipe.ingredientIds.map(id => {
+                    const product = productDatabase.find(p => p.id === id);
+                    const hasIngredient = productIdsInCart && productIdsInCart.has(id);
+                    return `<span class="inline-flex items-center ${hasIngredient ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'} text-xs font-semibold mr-2 mb-2 px-2.5 py-1 rounded-full"><i data-lucide="${hasIngredient ? 'check-circle' : 'x-circle'}" class="w-3 h-3 mr-1"></i>${product.name}</span>`;
+                }).join('');
+                const saveButtonHtml = isPostPurchase ? `<button onclick="saveRecipe('${recipe.id}', this)" class="mt-4 w-full bg-secondary text-white font-semibold py-2 px-4 rounded-lg flex items-center justify-center hover:bg-opacity-90 transition disabled:bg-gray-400"><i data-lucide="bookmark" class="w-4 h-4 mr-2"></i><span>Guardar</span></button>` : '';
+                recipeElement.innerHTML = `
+                    <div class="flex items-start cursor-pointer" onclick="showRecipeDetail('${recipe.id}', '${fromScreen}')">
+                        <i data-lucide="${recipe.icon}" class="text-4xl text-white bg-primary p-3 rounded-lg mr-4"></i>
+                        <div>
+                            <h3 class="font-medium text-lg">${recipe.title}</h3>
+                            <p class="text-gray-600 text-sm">${recipe.description}</p>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-4 border-t">
+                        <h4 class="font-semibold text-sm mb-2">Ingredientes:</h4>
+                        <div>${ingredientHtml}</div>
+                    </div>
+                    ${saveButtonHtml}`;
+            }
+            recipeListDiv.appendChild(recipeElement);
+        }
+        function showRecipeDetail(recipeId, fromScreen) {
+            previousScreen = fromScreen;
+            const recipe = recipeDatabase.find(r => r.id === recipeId);
+            if (!recipe) return;
+
+            document.getElementById('recipe-detail-header-title').textContent = recipe.title;
+
+            const contentDiv = document.getElementById('recipe-detail-content');
+            contentDiv.innerHTML = '';
+            contentDiv.scrollTop = 0;
+
+            const imageElement = document.createElement('img');
+            imageElement.src = recipe.image;
+            imageElement.alt = recipe.title;
+            imageElement.className = 'w-full h-48 object-cover';
+            contentDiv.appendChild(imageElement);
+
+            const mainInfoContainer = document.createElement('div');
+            mainInfoContainer.className = 'p-4 space-y-4 bg-white min-h-full';
+            contentDiv.appendChild(mainInfoContainer);
+
+            const ratingHtml = Array(5).fill(0)
+                .map((_, i) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="${i < Math.round(recipe.rating) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 ${i < Math.round(recipe.rating) ? 'text-yellow-400' : 'text-gray-300'}"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`)
+                .join('');
+            const ratingContainer = document.createElement('div');
+            ratingContainer.className = 'flex items-center';
+            ratingContainer.innerHTML = `${ratingHtml}<span class="text-sm text-gray-500 ml-2">(${recipe.rating} de 5 estrellas)</span>`;
+            mainInfoContainer.appendChild(ratingContainer);
+
+            const titleElement = document.createElement('h2');
+            titleElement.textContent = recipe.title;
+            titleElement.className = 'text-3xl font-bold text-secondary';
+            mainInfoContainer.appendChild(titleElement);
+
+            const descriptionElement = document.createElement('p');
+            descriptionElement.textContent = recipe.description;
+            descriptionElement.className = 'text-gray-600 text-base';
+            mainInfoContainer.appendChild(descriptionElement);
+            
+            const separator = document.createElement('hr');
+            separator.className = 'my-4';
+            mainInfoContainer.appendChild(separator);
+            
+            const stepsTitle = document.createElement('h3');
+            stepsTitle.textContent = 'Paso a paso';
+            stepsTitle.className = 'text-xl font-bold text-secondary mb-3';
+            mainInfoContainer.appendChild(stepsTitle);
+            
+            const stepsContainer = document.createElement('div');
+            mainInfoContainer.appendChild(stepsContainer);
+
+            recipe.steps.forEach((step, index) => {
+                const stepElement = document.createElement('div');
+                const isLastStep = index === recipe.steps.length - 1;
+                stepElement.className = `flex items-start animate-fade-in space-x-4 ${!isLastStep ? 'pb-6 border-b border-gray-200 mb-6' : ''}`;
+                
+                stepElement.innerHTML = `
+                    <div class="flex-shrink-0">
+                        <span class="bg-primary text-white w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg border-2 border-white shadow-md">
+                            ${index + 1}
+                        </span>
+                    </div>
+                    <div class="flex-grow pt-1.5">
+                        <p class="text-gray-800 text-base leading-relaxed">${step.description}</p>
+                    </div>
+                `;
+                stepsContainer.appendChild(stepElement);
+            });
+
+            document.getElementById('recipe-detail-back-button').onclick = () => changeScreen(previousScreen);
+            changeScreen('screen-recipe-detail');
+        }
+        function renderAllRecipes(searchTerm = '') { const grid = document.getElementById('all-recipes-grid'); grid.innerHTML = ''; const lowerCaseSearchTerm = searchTerm.toLowerCase(); const filteredRecipes = recipeDatabase.filter(recipe => recipe.title.toLowerCase().includes(lowerCaseSearchTerm) || recipe.description.toLowerCase().includes(lowerCaseSearchTerm)); if (filteredRecipes.length === 0) { grid.innerHTML = `<p class="text-gray-500 text-center col-span-2 mt-8">No se encontraron recetas.</p>`; return; } filteredRecipes.forEach(recipe => { const recipeElement = document.createElement('a'); recipeElement.href = "#"; recipeElement.onclick = (event) => { event.preventDefault(); showRecipeDetail(recipe.id, 'screen-all-recipes'); }; recipeElement.className = 'block animate-fade-in cursor-pointer group'; const ratingHtml = Array(5).fill(0).map((_, i) => `<i data-lucide="star" class="w-4 h-4 ${i < Math.round(recipe.rating) ? 'text-yellow-400 fill-current' : 'text-gray-300'}"></i>`).join(''); recipeElement.innerHTML = `<div class="relative overflow-hidden rounded-lg"><img src="${recipe.image}" class="w-full h-32 object-cover transition-transform group-hover:scale-105"></div><div class="pt-2"><h3 class="font-medium text-md text-wrap group-hover:text-primary">${recipe.title}</h3><p class="text-xs text-gray-500 mt-1 h-8">${recipe.description}</p><div class="flex items-center mt-2">${ratingHtml}<span class="text-xs text-gray-500 ml-1">(${recipe.rating})</span></div></div>`; grid.appendChild(recipeElement); }); lucide.createIcons(); }
+        function saveRecipe(recipeId, buttonElement) { if (!userState) { const modal = document.createElement('div'); modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[101] p-4'; modal.innerHTML = `<div class="bg-white rounded-lg p-8 shadow-2xl text-center"><p class="text-lg font-semibold mb-4">Inicia sesión para guardar</p><div class="flex gap-4"><button onclick="this.closest('.fixed').remove(); toggleLogin(true);" class="flex-1 bg-primary text-white font-bold py-2 px-6 rounded-lg">Iniciar Sesión</button><button onclick="this.closest('.fixed').remove()" class="flex-1 bg-gray-200 font-bold py-2 px-6 rounded-lg">Ahora no</button></div></div>`; document.body.appendChild(modal); return; } if (!savedRecipes.includes(recipeId)) { savedRecipes.push(recipeId); newSavedRecipesCount++; updateSavedRecipesBadge(); } buttonElement.disabled = true; buttonElement.innerHTML = `<i data-lucide="check" class="w-4 h-4 mr-2"></i> Guardado`; lucide.createIcons(); }
+        function updateSavedRecipesBadge() { const badge = document.getElementById('saved-recipes-badge'); if (newSavedRecipesCount > 0) { badge.textContent = newSavedRecipesCount; badge.classList.remove('hidden'); } else { badge.classList.add('hidden'); } }
+        function renderSavedRecipes() { const container = document.getElementById('saved-recipes-list'); container.innerHTML = ''; newSavedRecipesCount = 0; updateSavedRecipesBadge(); if (savedRecipes.length === 0) { container.innerHTML = `<div class="text-center text-gray-400 mt-8"><i data-lucide="bookmark" class="w-24 h-24 mx-auto"></i><p class="mt-4 text-lg font-semibold">No tienes recetas guardadas</p></div>`; lucide.createIcons(); return; } savedRecipes.forEach(recipeId => { const recipe = recipeDatabase.find(r => r.id === recipeId); if (recipe) { addRecipeCard(recipe, null, 'screen-saved-recipes'); } }); lucide.createIcons(); }
+        function resetApp() { shoppingCart = []; updateAllUI(false); }
+        function toggleStoreSelector(show) { toggleModal('store-selector', show); if(show) renderStoreList(); }
+        function renderStoreList() { const storeListDiv = document.getElementById('store-list'); storeListDiv.innerHTML = ''; const currentStore = storeDatabase.find(s => s.id === currentStoreId); const otherStores = storeDatabase.filter(s => s.id !== currentStoreId); const currentTitle = document.createElement('h3'); currentTitle.className = 'font-bold text-secondary'; currentTitle.textContent = 'Tienda actual'; storeListDiv.appendChild(currentTitle); storeListDiv.appendChild(createStoreCard(currentStore, true)); const otherTitle = document.createElement('h3'); otherTitle.className = 'font-bold text-secondary mt-4'; otherTitle.textContent = 'Otros supermercados'; storeListDiv.appendChild(otherTitle); otherStores.forEach(store => { storeListDiv.appendChild(createStoreCard(store, false)); }); lucide.createIcons(); }
+        function createStoreCard(store, isCurrent) { const card = document.createElement('div'); card.className = `bg-white p-4 rounded-lg shadow-sm ${isCurrent ? 'border-2 border-primary' : 'cursor-pointer hover:bg-gray-50'}`; if (!isCurrent) { card.onclick = () => selectStore(store.id); } card.innerHTML = `<div class="flex justify-between items-start"><div><h4 class="font-bold text-lg">${store.name}</h4><p class="text-sm text-gray-500">${store.address}</p></div><i data-lucide="info" class="text-gray-400"></i></div>`; return card; }
+        function selectStore(storeId) { currentStoreId = storeId; const store = storeDatabase.find(s => s.id === storeId); if (store) { document.getElementById('current-store-name').textContent = store.name; } toggleStoreSelector(false); }
+        function renderHomeFeed() { const feedDiv = document.getElementById('home-recipe-feed'); if (feedDiv) { feedDiv.innerHTML = ''; recipeDatabase.forEach(recipe => addRecipeCard(recipe, new Set(), 'screen-home')); } lucide.createIcons(); }
+        function togglePeakHours(show) { toggleModal('peak-hours', show); if (show) { peakHoursDayOffset = 0; renderPeakHoursChart(true); } }
+        function renderPeakHoursChart(isInitial = false) { const today = new Date(); today.setDate(today.getDate() + peakHoursDayOffset); const dayOfWeek = today.getDay(); const dayNames = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]; const dayLabel = document.getElementById('day-display'); if (peakHoursDayOffset === 0) { dayLabel.textContent = `Hoy: ${dayNames[dayOfWeek]}`; } else { dayLabel.textContent = dayNames[dayOfWeek]; } const chartData = peakHoursData[dayOfWeek]; const chartContainer = document.getElementById('peak-hours-chart'); const statusContainer = document.getElementById('current-crowd-status-container'); if (dayOfWeek === 0) { statusContainer.classList.remove('bg-gray-100'); statusContainer.classList.add('bg-gray-200'); statusContainer.innerHTML = `<span class="w-2 h-2 bg-gray-400 rounded-full mr-2"></span><span class="font-bold">Cerrado</span>`; } else { statusContainer.classList.add('bg-gray-100'); statusContainer.classList.remove('bg-gray-200'); statusContainer.innerHTML = `<span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span><span class="font-bold mr-1">Ahora:</span><span id="current-crowd-status" class="font-medium text-gray-600">Concurrida</span>`; } if (isInitial || chartContainer.children.length === 0) { chartContainer.innerHTML = ''; const hours = ['10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22']; chartData.forEach((value, index) => { const barContainer = document.createElement('div'); barContainer.className = 'flex flex-col items-center h-full justify-end w-full'; const bar = document.createElement('div'); bar.className = 'chart-bar w-4 rounded-t-sm'; bar.style.height = '0%'; bar.style.backgroundColor = index === 8 ? '#3b82f6' : '#d1d5db'; const hourLabel = document.createElement('span'); hourLabel.className = 'text-xs text-gray-500 mt-1'; barContainer.appendChild(bar); if ([0, 3, 6, 9, 12].includes(index)) { hourLabel.textContent = hours[index]; barContainer.appendChild(hourLabel); } chartContainer.appendChild(barContainer); }); setTimeout(() => { const bars = chartContainer.querySelectorAll('.chart-bar'); bars.forEach((bar, index) => { bar.style.height = `${chartData[index]}%`; }); }, 100); } else { const bars = chartContainer.querySelectorAll('.chart-bar'); bars.forEach((bar, index) => { bar.style.height = `${chartData[index]}%`; }); } }
+        
+        // --- LÓGICA DE OFERTAS ---
+        function toggleOffers(show) { toggleModal('offers', show); if (show) renderAllOffers(); }
+        function renderOfferCard(offer, container) {
+            const offerEl = document.createElement('div');
+            let priceHtml = '';
+            if (offer.type === 'discount') {
+                priceHtml = `
+                    <div class="bg-red-600 p-1 inline-block">
+                        <div class="bg-accent text-secondary font-bold p-2 -ml-1.5 -mt-1.5 text-right">
+                            <span class="text-sm line-through opacity-70">${offer.oldPrice.toFixed(2)}€</span>
+                            <span class="text-2xl leading-none block">${offer.newPrice.toFixed(2)}€</span>
+                        </div>
+                    </div>`;
+            } else if (offer.type === '2x1' || offer.type === '3x2') {
+                priceHtml = `
+                    <div class="bg-red-600 p-1 inline-block">
+                        <div class="bg-accent text-secondary font-bold p-2 -ml-1.5 -mt-1.5 flex justify-center items-center">
+                            <span class="text-3xl leading-none">${offer.type}</span>
+                        </div>
+                    </div>`;
+            }
+
+            if (offer.layout === 'full') {
+                offerEl.className = 'col-span-2 bg-white rounded-lg p-3 flex items-center gap-4 shadow-md';
+                offerEl.innerHTML = `
+                    <img src="${offer.image}" alt="Oferta de ${offer.title}" class="w-24 h-24 object-cover rounded-md flex-shrink-0">
+                    <div class="flex-grow flex flex-col self-stretch">
+                        <h4 class="text-lg font-bold text-secondary">${offer.title}</h4>
+                        <p class="text-sm font-semibold text-secondary opacity-80 flex-grow">${offer.description}</p>
+                        <div class="mt-4 self-end">${priceHtml}</div>
+                    </div>`;
+            } else { // 'half' layout
+                offerEl.className = 'bg-white rounded-lg p-3 flex flex-col shadow-md';
+                offerEl.innerHTML = `
+                    <img src="${offer.image}" alt="Oferta de ${offer.title}" class="w-full h-32 object-cover rounded-md mb-2">
+                    <div class="flex-grow flex flex-col p-1">
+                        <h4 class="text-md font-bold text-secondary">${offer.title}</h4>
+                        <p class="text-sm text-gray-500 flex-grow">${offer.description}</p>
+                        <div class="mt-4 self-end">${priceHtml}</div>
+                    </div>`;
+            }
+            container.appendChild(offerEl);
+        }
+        function renderHomeOffers() {
+            const container = document.getElementById('home-offers-container');
+            container.innerHTML = '';
+            offersDatabase.forEach(offer => renderOfferCard(offer, container));
+        }
+        function renderAllOffers() {
+            const list = document.getElementById('offers-list');
+            list.innerHTML = '';
+            offersDatabase.forEach(offer => {
+                 const offerEl = document.createElement('div');
+                 offerEl.className = 'bg-white rounded-lg p-3 flex items-center gap-4 shadow-md';
+                 let priceHtml = '';
+                 if (offer.type === 'discount') {
+                      priceHtml = `
+                           <div class="bg-red-600 p-1 inline-block">
+                               <div class="bg-accent text-secondary font-bold p-2 -ml-1.5 -mt-1.5 text-right">
+                                    <span class="text-sm line-through opacity-70">${offer.oldPrice.toFixed(2)}€</span>
+                                    <span class="text-2xl leading-none block">${offer.newPrice.toFixed(2)}€</span>
+                               </div>
+                           </div>`;
+                 } else if (offer.type === '2x1' || offer.type === '3x2') {
+                       priceHtml = `
+                           <div class="bg-red-600 p-1 inline-block">
+                               <div class="bg-accent text-secondary font-bold p-2 -ml-1.5 -mt-1.5 flex justify-center items-center">
+                                    <span class="text-3xl leading-none">${offer.type}</span>
+                               </div>
+                           </div>`;
+                 }
+                 offerEl.innerHTML = `
+                      <img src="${offer.image}" alt="Oferta de ${offer.title}" class="w-24 h-24 object-cover rounded-md flex-shrink-0">
+                      <div class="flex-grow flex flex-col self-stretch">
+                           <h4 class="text-lg font-bold text-secondary">${offer.title}</h4>
+                           <p class="text-sm font-semibold text-secondary opacity-80 flex-grow">${offer.description}</p>
+                           <div class="mt-4 self-end">${priceHtml}</div>
+                      </div>`;
+                 list.appendChild(offerEl);
+            });
+        }
+
+        function initMap() { if (mapRenderer) return; const container = document.getElementById('map-container'); const canvas = document.getElementById('map-canvas'); mapScene = new THREE.Scene(); mapScene.background = new THREE.Color(0xd1d5db); mapCamera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000); mapCamera.position.set(20, 20, 20); mapRenderer = new THREE.WebGLRenderer({ antialias: true }); mapRenderer.setSize(container.clientWidth, container.clientHeight); canvas.appendChild(mapRenderer.domElement); labelRenderer = new THREE.CSS2DRenderer(); labelRenderer.setSize(container.clientWidth, container.clientHeight); labelRenderer.domElement.style.position = 'absolute'; labelRenderer.domElement.style.top = '0px'; labelRenderer.domElement.style.pointerEvents = 'none'; container.appendChild(labelRenderer.domElement); mapControls = new THREE.OrbitControls(mapCamera, mapRenderer.domElement); mapControls.target.set(0, 0, 0); mapControls.enableDamping = true; mapControls.dampingFactor = 0.05; const ambientLight = new THREE.AmbientLight(0xffffff, 0.7); mapScene.add(ambientLight); const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5); directionalLight.position.set(10, 20, 5); mapScene.add(directionalLight); floor0Group = new THREE.Group(); floor1Group = new THREE.Group(); createFloorLayout(0, floor0Group); createFloorLayout(1, floor1Group); locationData.forEach(loc => { const label = (loc.type === 'entry' || loc.type === 'exit') ? createSpecialLocationLabel(loc.name, loc.type) : createLocationLabel(loc.name); label.position.set(loc.x, loc.y, loc.z); if (loc.floor === 0) floor0Group.add(label); else floor1Group.add(label); }); mapScene.add(floor0Group); mapScene.add(floor1Group); switchFloor(0); function animate() { animationFrameId = requestAnimationFrame(animate); mapControls.update(); mapRenderer.render(mapScene, mapCamera); labelRenderer.render(mapScene, mapCamera); } animate(); }
+        function createFloorLayout(floor, group) { const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0xc7c7c7 })); ground.rotation.x = -Math.PI / 2; group.add(ground); const aisleMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff }); const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x52525b }); if (floor === 0) { for (let i = 0; i < 8; i++) { const counter = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 0.5), aisleMaterial); counter.position.set(-12 + i * 3, 0.4, 12); group.add(counter); } for (let i = -2; i <= 2; i++) { const aisle = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2, 18), aisleMaterial); aisle.position.set(i * 5, 1, -2); group.add(aisle); } const sideAisle = new THREE.Mesh(new THREE.BoxGeometry(10, 2, 1.5), aisleMaterial); sideAisle.position.set(-10, 1, 8); group.add(sideAisle); const escalatorBase = new THREE.Mesh(new THREE.BoxGeometry(3, 0.2, 8), darkMaterial); escalatorBase.position.set(13, 0.1, 0); group.add(escalatorBase); const escalatorStairs = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.2, 7.5), new THREE.MeshStandardMaterial({color: 0x27272a})); escalatorStairs.position.set(13, 0.2, 0); escalatorStairs.rotation.x = Math.PI / 6; group.add(escalatorStairs); } else { for (let i = -3; i <= 3; i++) { const aisle = new THREE.Mesh(new THREE.BoxGeometry(20, 2, 1), aisleMaterial); aisle.position.set(0, 1, i * 4); group.add(aisle); } const escalatorTop = new THREE.Mesh(new THREE.BoxGeometry(3, 0.2, 4), darkMaterial); escalatorTop.position.set(13, 0.1, -2); group.add(escalatorTop); } }
+        function createLocationLabel(text) { const div = document.createElement('div'); div.className = 'location-label'; div.textContent = text; return new THREE.CSS2DObject(div); }
+        function createSpecialLocationLabel(text, type) { const div = document.createElement('div'); div.className = `location-label special-label ${type}`; div.textContent = text; return new THREE.CSS2DObject(div); }
+        function switchFloor(floor) { const btn0 = document.getElementById('floor-0-btn'); const btn1 = document.getElementById('floor-1-btn'); if (floor === 0) { floor0Group.visible = true; floor1Group.visible = false; btn0.classList.add('bg-blue-500', 'text-white'); btn1.classList.remove('bg-blue-500', 'text-white'); } else { floor0Group.visible = false; floor1Group.visible = true; btn1.classList.add('bg-blue-500', 'text-white'); btn0.classList.remove('bg-blue-500', 'text-white'); } }
+        function focusOnLocation(location) { switchFloor(location.floor); const targetPosition = new THREE.Vector3(location.x, location.y, location.z); const cameraPosition = new THREE.Vector3(location.x + 10, location.y + 10, location.z + 10); const startPos = mapCamera.position.clone(); const startTarget = mapControls.target.clone(); let t = 0; function animateFocus() { t += 0.02; if (t < 1) { requestAnimationFrame(animateFocus); mapCamera.position.lerpVectors(startPos, cameraPosition, t); mapControls.target.lerpVectors(startTarget, targetPosition, t); } else { mapCamera.position.copy(cameraPosition); mapControls.target.copy(targetPosition); } } animateFocus(); }
+        function stopMap() { if (animationFrameId) { cancelAnimationFrame(animationFrameId); animationFrameId = null; } if (mapControls) { mapControls.dispose(); mapControls = null; } const canvasContainer = document.getElementById('map-canvas'); if (canvasContainer) canvasContainer.innerHTML = ''; if (labelRenderer && labelRenderer.domElement && labelRenderer.domElement.parentElement) { labelRenderer.domElement.parentElement.removeChild(labelRenderer.domElement); } mapRenderer = null; labelRenderer = null; mapScene = null; }
+        function showMapChatbotMessage(location, searchTerm) { if (mapChatbotTimeout) { clearTimeout(mapChatbotTimeout); } const container = document.getElementById('map-chatbot-container'); if (!container) return; const capitalizedSearchTerm = searchTerm.charAt(0).toUpperCase() + searchTerm.slice(1); const message = `¡Claro! Puedes encontrar <strong>${capitalizedSearchTerm}</strong> en la sección de <strong>${location.name}</strong>. Te lo muestro en el mapa.`; container.innerHTML = `<div class="chatbot-message animate-fade-in flex items-start space-x-3"><span class="bg-primary text-white rounded-full flex items-center justify-center w-8 h-8 flex-shrink-0 mt-1"><i data-lucide="bot" class="w-5 h-5"></i></span><p class="text-white/90">${message}</p></div>`; lucide.createIcons(); mapChatbotTimeout = setTimeout(() => { const messageElement = container.querySelector('.chatbot-message'); if (messageElement) { messageElement.classList.remove('animate-fade-in'); messageElement.classList.add('animate-fade-out'); setTimeout(() => { container.innerHTML = ''; }, 400); } }, 6000); }
+        
+        // --- INICIALIZACIÓN ---
+        document.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            renderHomeFeed();
+            renderHomeOffers(); // Renderizar ofertas en la página de inicio
+            renderProductList();
+            updateNavActiveState(currentScreen);
+            showWelcomeDrawer(); // Show the welcome drawer on app load
+            
+            // --- INICIALIZACIÓN DE SUPABASE (Si config.js existe y se carga) ---
+            if (typeof supabase !== 'undefined') {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (session) {
+                    userState = {
+                        name: session.user.user_metadata.full_name || session.user.email.split('@')[0],
+                        email: session.user.email,
+                        password: '',
+                        card: null,
+                        cardHolder: null, 
+                        cardExpiry: null, 
+                        profilePicture: null,
+                        purchaseHistory: []
+                    };
+                    updateUIAfterLogin();
+                }
+            } else {
+                console.error("Supabase no está inicializado. Asegúrate de tener config.js creado.");
+            }
+
+            document.getElementById('recipe-search-input').addEventListener('input', (e) => renderAllRecipes(e.target.value));
+            document.getElementById('map-search-input').addEventListener('input', (e) => { const searchTerm = e.target.value.toLowerCase(); if (searchTerm.length > 2) { const foundLocation = locationData.find(loc => loc.keywords.some(kw => kw.includes(searchTerm))); if (foundLocation) { focusOnLocation(foundLocation); showMapChatbotMessage(foundLocation, searchTerm); } } });
+            document.getElementById('prev-day-btn').addEventListener('click', () => { peakHoursDayOffset--; renderPeakHoursChart(); });
+            document.getElementById('next-day-btn').addEventListener('click', () => { peakHoursDayOffset++; renderPeakHoursChart(); });
+            document.getElementById('floor-0-btn').addEventListener('click', () => switchFloor(0));
+            document.getElementById('floor-1-btn').addEventListener('click', () => switchFloor(1));
+            document.getElementById('login-form').addEventListener('submit', handleLogin);
+            document.getElementById('register-form').addEventListener('submit', handleRegister);
+            document.getElementById('profile-picture-input').addEventListener('change', handleProfilePictureChange);
+            document.getElementById('payment-card-form').addEventListener('submit', handlePaymentCardForm);
+        });
+    </script>
+</body>
+</html>
